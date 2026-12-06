@@ -41,6 +41,7 @@ gradle assembleDebug
 
 ### Video
 - On-device video preview and start/end trimming
+- Optional preservation or removal of the source audio track during export
 - Local MP4 export through Android media APIs
 - Automatic persistence of trim selection
 
