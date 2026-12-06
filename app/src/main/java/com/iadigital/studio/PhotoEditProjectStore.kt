@@ -94,7 +94,7 @@ internal object PhotoEditProjectStore {
                             width = item.optDouble("width", 0.008).toFloat()
                         )
                     }
-                }.orEmpty()
+                }.orEmpty(),
                 overlays = json.optJSONArray("overlays")?.let { array ->
                     (0 until array.length()).mapNotNull { index ->
                         val item = array.optJSONObject(index) ?: return@mapNotNull null
