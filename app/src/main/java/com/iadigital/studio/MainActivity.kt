@@ -450,6 +450,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val contrast = remember { mutableStateOf(1f) }
     val saturation = remember { mutableStateOf(1f) }
     val rotation = remember { mutableStateOf(0f) }
+    val cropRatio = remember { mutableStateOf(0f) }
     val status = remember { mutableStateOf("Original image remains unchanged.") }
     val saving = remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(StudioBackground).padding(18.dp)) {
@@ -460,6 +461,14 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         AndroidView(factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageURI(asset.uri) } },
             update = { view -> view.setImageURI(asset.uri); view.rotation = rotation.value; view.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value)) },
             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
+        Text("Crop ratio", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(onClick = { cropRatio.value = 0f }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("Free") }
+            Button(onClick = { cropRatio.value = 1f }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("1:1") }
+            Button(onClick = { cropRatio.value = 4f / 5f }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("4:5") }
+            Button(onClick = { cropRatio.value = 16f / 9f }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("16:9") }
+        }
+        Text("Centered crop is applied on export.", color = StudioCyan, fontSize = 11.sp)
         Text("Brightness", color = Color.White)
         Slider(value = brightness.value, onValueChange = { brightness.value = it }, valueRange = -100f..100f)
         Text("Contrast", color = Color.White)
@@ -468,12 +477,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Slider(value = saturation.value, onValueChange = { saturation.value = it }, valueRange = 0f..2f)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { rotation.value = (rotation.value + 90f) % 360f }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
-            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; rotation.value = 0f }, modifier = Modifier.weight(1f)) { Text("Reset") }
+            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; rotation.value = 0f; cropRatio.value = 0f }, modifier = Modifier.weight(1f)) { Text("Reset") }
         }
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed"
             }
@@ -492,16 +501,32 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float):
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float): Boolean {
     val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
     var rotated: android.graphics.Bitmap = source
     if (rotation % 360f != 0f) {
         val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
         rotated = android.graphics.Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
     }
-    val output = android.graphics.Bitmap.createBitmap(rotated.width, rotated.height, android.graphics.Bitmap.Config.ARGB_8888)
+    var cropped: android.graphics.Bitmap = rotated
+    if (cropRatio > 0f) {
+        val sourceRatio = rotated.width.toFloat() / rotated.height.toFloat()
+        val cropWidth: Int
+        val cropHeight: Int
+        if (sourceRatio > cropRatio) {
+            cropHeight = rotated.height
+            cropWidth = (cropHeight * cropRatio).toInt().coerceIn(1, rotated.width)
+        } else {
+            cropWidth = rotated.width
+            cropHeight = (cropWidth / cropRatio).toInt().coerceIn(1, rotated.height)
+        }
+        val left = (rotated.width - cropWidth) / 2
+        val top = (rotated.height - cropHeight) / 2
+        cropped = android.graphics.Bitmap.createBitmap(rotated, left, top, cropWidth, cropHeight)
+    }
+    val output = android.graphics.Bitmap.createBitmap(cropped.width, cropped.height, android.graphics.Bitmap.Config.ARGB_8888)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness, contrast, saturation)) }
-    android.graphics.Canvas(output).drawBitmap(rotated, 0f, 0f, paint)
+    android.graphics.Canvas(output).drawBitmap(cropped, 0f, 0f, paint)
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".jpg")
         put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -514,6 +539,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         if (written) { values.clear(); values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0); context.contentResolver.update(target, values, null, null); true }
         else { context.contentResolver.delete(target, null, null); false }
     } catch (_: Exception) { false } finally {
+        if (cropped !== rotated) cropped.recycle()
         if (rotated !== source) rotated.recycle()
         output.recycle()
         source.recycle()
