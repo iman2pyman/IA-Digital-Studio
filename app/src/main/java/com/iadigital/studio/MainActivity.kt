@@ -819,8 +819,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${if (layer.kind == "sticker") "Sticker" else "Text"} · ${layer.text}", color = Color.White)
+                    Text("${if (layer.visible) "" else "Hidden · "}${if (layer.kind == "sticker") "Sticker" else "Text"} · ${layer.text}", color = if (layer.visible) Color.White else Color(0xFF9293A8))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { overlays[index] = layer.copy(visible = !layer.visible) }, modifier = Modifier.weight(1f)) {
+                            Text(if (layer.visible) "Hide" else "Show")
+                        }
                         Button(enabled = index < overlays.lastIndex, onClick = {
                             val item = overlays.removeAt(index)
                             overlays.add(index + 1, item)
@@ -860,7 +863,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("${index + 1}. Shape · ${shape.kind}", color = Color.White, modifier = Modifier.weight(1f))
+                    Text("${index + 1}. ${if (shape.visible) "" else "Hidden · "}Shape · ${shape.kind}", color = if (shape.visible) Color.White else Color(0xFF9293A8), modifier = Modifier.weight(1f))
+                    Button(onClick = { photoShapes[index] = shape.copy(visible = !shape.visible) }) { Text(if (shape.visible) "Hide" else "Show") }
                     Button(enabled = index < photoShapes.lastIndex, onClick = {
                         val item = photoShapes.removeAt(index)
                         photoShapes.add(index + 1, item)
@@ -886,7 +890,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("${index + 1}. ${if (stroke.isEraser) "Eraser stroke" else "Brush stroke"}", color = Color.White, modifier = Modifier.weight(1f))
+                    Text("${index + 1}. ${if (stroke.visible) "" else "Hidden · "}${if (stroke.isEraser) "Eraser stroke" else "Brush stroke"}", color = if (stroke.visible) Color.White else Color(0xFF9293A8), modifier = Modifier.weight(1f))
+                    Button(onClick = { brushStrokes[index] = stroke.copy(visible = !stroke.visible) }) { Text(if (stroke.visible) "Hide" else "Show") }
                     Button(enabled = index < brushStrokes.lastIndex, onClick = {
                         val item = brushStrokes.removeAt(index)
                         brushStrokes.add(index + 1, item)
