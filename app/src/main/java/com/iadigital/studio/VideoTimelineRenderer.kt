@@ -75,6 +75,7 @@ internal object VideoTimelineRenderer {
             output.use { descriptor ->
                 val activeMuxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
                 muxer = activeMuxer
+                try {
                 val videoOutputTrack = activeMuxer.addTrack(referenceVideo)
                 val audioOutputTrack = referenceAudio?.let { activeMuxer.addTrack(it) }
                 val rotation = rotations.first()
@@ -132,6 +133,7 @@ internal object VideoTimelineRenderer {
                                 buffer.clear()
                                 val size = extractor.readSampleData(buffer, 0)
                                 if (size < 0) break
+                                require(size <= buffer.capacity()) { "A source sample exceeds the safe buffer size" }
                                 info.offset = 0
                                 info.size = size
                                 info.presentationTimeUs = timelineOffsetUs + (sampleTime - effectiveStartUs)
@@ -147,8 +149,12 @@ internal object VideoTimelineRenderer {
                 }
                 activeMuxer.stop()
                 muxerStarted = false
-                activeMuxer.release()
-                muxer = null
+                } finally {
+                    if (muxerStarted) runCatching { activeMuxer.stop() }
+                    muxerStarted = false
+                    runCatching { activeMuxer.release() }
+                    muxer = null
+                }
             }
             val completed = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
             resolver.update(destinationUri, completed, null, null)
