@@ -633,7 +633,6 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 label.setOnTouchListener { view, event ->
                     when (event.actionMasked) {
                         android.view.MotionEvent.ACTION_DOWN -> {
-                            selectedOverlayId.value = layer.id
                             dragStartRawX = event.rawX
                             dragStartRawY = event.rawY
                             dragStartLayerX = layer.x
@@ -655,6 +654,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             true
                         }
                         android.view.MotionEvent.ACTION_UP -> {
+                            selectedOverlayId.value = layer.id
                             val currentIndex = overlays.indexOfFirst { it.id == layer.id }
                             if (currentIndex >= 0) {
                                 overlays[currentIndex] = overlays[currentIndex].copy(
