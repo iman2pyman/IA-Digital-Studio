@@ -88,6 +88,8 @@ internal object VideoTimelineRenderer {
                 muxerStarted = true
 
                 var timelineOffsetUs = 0L
+                val lastPresentationTimeUs = mutableMapOf<Int, Long>()
+                var writtenVideoSamples = 0L
                 project.clips.forEachIndexed { index, clip ->
                     val source = sources[index]
                     val requestedStartUs = (source.durationUs * clip.startFraction).toLong().coerceAtLeast(0L)
@@ -138,11 +140,15 @@ internal object VideoTimelineRenderer {
                                 val size = extractor.readSampleData(buffer, 0)
                                 if (size < 0) break
                                 require(size <= buffer.capacity()) { "A source sample exceeds the safe buffer size" }
-                                info.offset = 0
-                                info.size = size
-                                info.presentationTimeUs = timelineOffsetUs + (sampleTime - effectiveStartUs)
-                                info.flags = extractor.sampleFlags
+                                val outputTimeUs = timelineOffsetUs + (sampleTime - effectiveStartUs)
+                                val previousTimeUs = lastPresentationTimeUs[outputTrack]
+                                require(previousTimeUs == null || outputTimeUs > previousTimeUs) {
+                                    "A source track contains non-monotonic timestamps; choose a different clip or export it again."
+                                }
+                                info.set(0, size, outputTimeUs, extractor.sampleFlags)
                                 activeMuxer.writeSampleData(outputTrack, buffer, info)
+                                lastPresentationTimeUs[outputTrack] = outputTimeUs
+                                if (outputTrack == videoOutputTrack) writtenVideoSamples++
                             }
                             extractor.advance()
                         }
@@ -151,6 +157,7 @@ internal object VideoTimelineRenderer {
                     }
                     timelineOffsetUs += endUs - effectiveStartUs
                 }
+                require(writtenVideoSamples > 0L) { "No video samples were written to the timeline output" }
                 activeMuxer.stop()
                 muxerStarted = false
                 } finally {
