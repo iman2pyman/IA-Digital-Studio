@@ -33,7 +33,7 @@ gradle assembleDebug
 
 ### Photo
 - Brightness, contrast, saturation, temperature, tint, and hue
-- Shadows and highlights with matching live preview and export processing
+- Shadows, highlights, and vibrance with matching live preview and full-resolution export processing
 - Vignette and creative color presets
 - Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets
 - JPEG/PNG export with configurable JPEG quality
