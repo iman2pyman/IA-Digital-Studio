@@ -131,7 +131,9 @@ private fun StudioApp() {
         }
     }
 
-    if (screen.value == "editor" && editingAsset.value != null) {
+    if (screen.value == "timeline") {
+        VideoTimelineScreen(assets.filter { it.isVideo }, onBack = { screen.value = "workspace" })
+    } else if (screen.value == "editor" && editingAsset.value != null) {
         PhotoEditorScreen(asset = editingAsset.value!!, onBack = { screen.value = "workspace" })
     } else if (screen.value == "videoEditor" && editingAsset.value != null) {
         VideoEditorScreen(asset = editingAsset.value!!, onBack = { screen.value = "workspace" })
@@ -142,6 +144,7 @@ private fun StudioApp() {
             onBack = { screen.value = "home" },
             onEditPhoto = { asset -> editingAsset.value = asset; screen.value = "editor" },
             onEditVideo = { asset -> editingAsset.value = asset; screen.value = "videoEditor" },
+            onTimeline = { screen.value = "timeline" },
             onRemoveAsset = { asset ->
                 assets.removeAll { it.uri == asset.uri }
                 PhotoEditProjectStore.remove(context, asset.uri)
@@ -331,6 +334,7 @@ private fun WorkspaceScreen(
     onBack: () -> Unit,
     onEditPhoto: (MediaAsset) -> Unit,
     onEditVideo: (MediaAsset) -> Unit,
+    onTimeline: () -> Unit,
     onRemoveAsset: (MediaAsset) -> Unit,
     onAddPhotos: () -> Unit,
     onAddVideos: () -> Unit
@@ -363,6 +367,12 @@ private fun WorkspaceScreen(
                 Text("  Add videos")
             }
         }
+        Button(
+            onClick = onTimeline,
+            enabled = assets.any { it.isVideo },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30304B))
+        ) { Text("Open multi-clip timeline") }
 
         if (assets.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -801,6 +811,95 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         if (!output.isRecycled) output.recycle()
         if (toned !== output && !toned.isRecycled) toned.recycle()
         source.recycle()
+    }
+}
+
+
+@Composable
+private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val projectId = "main_timeline"
+    val clips = androidx.compose.runtime.remember(projectId, videoAssets) {
+        mutableStateListOf<VideoTimelineClip>().apply {
+            val restored = VideoTimelineProjectStore.load(context, projectId)?.clips.orEmpty()
+            if (restored.isNotEmpty()) addAll(restored.filter { clip -> videoAssets.any { it.uri == clip.uri } })
+            if (isEmpty()) videoAssets.forEach { asset ->
+                add(VideoTimelineClip(asset.uri.toString(), asset.uri, asset.name))
+            }
+        }
+    }
+    val status = remember { mutableStateOf("Arrange clips and adjust each source range. Changes save automatically.") }
+    fun persist() {
+        VideoTimelineProjectStore.save(context, projectId, VideoTimelineProject(clips.toList()))
+        status.value = "Timeline saved on this device · ${clips.size} clip(s)"
+    }
+    Column(
+        Modifier.fillMaxSize().background(StudioBackground).padding(18.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
+            Text("Multi-clip Timeline", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Clip order", color = StudioCyan, fontWeight = FontWeight.Bold)
+        if (clips.isEmpty()) Text("Add videos to the workspace to begin a timeline.", color = Color(0xFFAAA9BD))
+        clips.forEachIndexed { index, clip ->
+            Card(colors = CardDefaults.cardColors(containerColor = StudioSurface), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${index + 1}. ${clip.sourceName}", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Source range: ${(clip.startFraction * 100).toInt()}% – ${(clip.endFraction * 100).toInt()}%", color = Color(0xFFAAA9BD), fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = index > 0, onClick = {
+                            val previous = clips[index - 1]
+                            clips[index - 1] = clip
+                            clips[index] = previous
+                            persist()
+                        }, modifier = Modifier.weight(1f)) { Text("Move up") }
+                        Button(enabled = index < clips.lastIndex, onClick = {
+                            val next = clips[index + 1]
+                            clips[index + 1] = clip
+                            clips[index] = next
+                            persist()
+                        }, modifier = Modifier.weight(1f)) { Text("Move down") }
+                        Button(onClick = { clips.removeAt(index); persist() }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF633849))) { Text("Remove") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = clip.startFraction <= clip.endFraction - 0.05f, onClick = {
+                            clips[index] = clip.copy(startFraction = (clip.startFraction + 0.05f).coerceAtMost(clip.endFraction - 0.01f))
+                            persist()
+                        }, modifier = Modifier.weight(1f)) { Text("Trim start +") }
+                        Button(enabled = clip.startFraction >= 0.05f, onClick = {
+                            clips[index] = clip.copy(startFraction = (clip.startFraction - 0.05f).coerceAtLeast(0f))
+                            persist()
+                        }, modifier = Modifier.weight(1f)) { Text("Trim start −") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = clip.endFraction - clip.startFraction >= 0.05f, onClick = {
+                            clips[index] = clip.copy(endFraction = (clip.endFraction - 0.05f).coerceAtLeast(clip.startFraction + 0.01f))
+                            persist()
+                        }, modifier = Modifier.weight(1f)) { Text("Trim end −") }
+                        Button(enabled = clip.endFraction < 1f, onClick = {
+                            clips[index] = clip.copy(endFraction = (clip.endFraction + 0.05f).coerceAtMost(1f))
+                            persist()
+                        }, modifier = Modifier.weight(1f)) { Text("Trim end +") }
+                    }
+                }
+            }
+        }
+        Button(
+            onClick = {
+                videoAssets.filter { asset -> clips.none { it.uri == asset.uri } }.forEach { asset ->
+                    clips.add(VideoTimelineClip(asset.uri.toString(), asset.uri, asset.name))
+                }
+                persist()
+            },
+            enabled = videoAssets.any { asset -> clips.none { it.uri == asset.uri } },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)
+        ) { Text("Add remaining workspace videos") }
+        Text("Project settings · 1920 × 1080 · 30 FPS", color = Color(0xFFAAA9BD), fontSize = 12.sp)
+        Text("Timeline editing is saved locally. Combined multi-clip rendering is not enabled yet.", color = StudioCyan, fontSize = 12.sp)
+        Text(status.value, color = Color(0xFFAAA9BD), fontSize = 12.sp)
     }
 }
 
