@@ -773,33 +773,34 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { selectedOverlayId.value = layer.id }) {
-                            Text(
-                                "${if (selectedOverlayId.value == layer.id) "Selected · " else ""}${layer.text}",
-                                color = Color.White
-                            )
-                        }
+                    Text(
+                        "${if (selectedOverlayId.value == layer.id) "Selected · " else ""}${layer.text}",
+                        color = Color.White,
+                        modifier = Modifier.fillMaxWidth().clickable { selectedOverlayId.value = layer.id }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(
                             enabled = index < overlays.lastIndex,
                             onClick = {
                                 val item = overlays.removeAt(index)
                                 overlays.add(index + 1, item)
-                            }
+                            },
+                            modifier = Modifier.weight(1f)
                         ) { Text("Forward") }
                         Button(
                             enabled = index > 0,
                             onClick = {
                                 val item = overlays.removeAt(index)
                                 overlays.add(index - 1, item)
-                            }
+                            },
+                            modifier = Modifier.weight(1f)
                         ) { Text("Back") }
                         Button(onClick = {
                             overlays.removeAt(index)
                             if (selectedOverlayId.value == layer.id) {
                                 selectedOverlayId.value = overlays.getOrNull(index.coerceAtMost(overlays.lastIndex))?.id
                             }
-                        }) { Text("Remove") }
+                        }, modifier = Modifier.weight(1f)) { Text("Remove") }
                     }
                     Text("Horizontal position", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                     Slider(value = layer.x, onValueChange = { overlays[index] = layer.copy(x = it) })
