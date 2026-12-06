@@ -36,7 +36,7 @@ gradle assembleDebug
 - Shadows, highlights, and vibrance with matching live preview and full-resolution export processing
 - Vignette and creative color presets
 - Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets with adjustable horizontal/vertical crop framing
-- JPEG/PNG export with configurable JPEG quality
+- JPEG/PNG export with configurable JPEG quality; MediaStore publishing is version-gated for Android 8+ compatibility
 - Automatic local persistence of edit parameters
 
 ### Video
