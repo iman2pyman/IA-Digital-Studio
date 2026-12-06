@@ -618,7 +618,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
 
 
 private class TonePreviewImageView(context: Context, uri: Uri) : ImageView(context) {
-    private val sourceBitmap: android.graphics.Bitmap? = runCatching {
+    private val pristine: android.graphics.Bitmap? = runCatching {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
         var sample = 1
@@ -626,27 +626,19 @@ private class TonePreviewImageView(context: Context, uri: Uri) : ImageView(conte
         val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
         context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
     }.getOrNull()
-
-    fun setTone(shadows: Float, highlights: Float) {
-        val source = sourceBitmap ?: return
-        val output = applyShadowHighlightTone(source, shadows, highlights)
-        setImageBitmap(output)
-        if (output !== source) source.recycle()
-        // Keep a pristine source for subsequent slider updates.
-    }
-
-    private var pristine: android.graphics.Bitmap? = null
+    private var rendered: android.graphics.Bitmap? = null
 
     init {
-        pristine = sourceBitmap?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-        sourceBitmap?.let { setImageBitmap(it) }
+        setImageBitmap(pristine)
     }
 
     fun updateTone(shadows: Float, highlights: Float) {
         val source = pristine ?: return
         val output = applyShadowHighlightTone(source, shadows, highlights)
+        val previous = rendered
         setImageBitmap(output)
-        if (output !== source) output.recycle()
+        rendered = output.takeIf { it !== source }
+        if (previous != null && previous !== output && !previous.isRecycled) previous.recycle()
     }
 }
 
