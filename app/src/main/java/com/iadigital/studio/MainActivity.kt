@@ -549,7 +549,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
 private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float): Boolean {
     val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
     var rotated: android.graphics.Bitmap = source
-    if (rotation % 360f != 0f) {
+    if (rotation % 360f != 0f || flipHorizontal || flipVertical) {
         val matrix = android.graphics.Matrix().apply { postRotate(rotation); postScale(if (flipHorizontal) -1f else 1f, if (flipVertical) -1f else 1f) }
         rotated = android.graphics.Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
     }
