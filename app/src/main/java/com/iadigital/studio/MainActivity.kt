@@ -917,18 +917,30 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                 muxer = android.media.MediaMuxer(output.fileDescriptor, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
                 val tracks = mutableMapOf<Int, Int>()
                 var hasVideoTrack = false
+                var maxInputSize = 4 * 1024 * 1024
+                var orientationHint = 0
                 for (i in 0 until extractor!!.trackCount) {
                     val format = extractor!!.getTrackFormat(i)
                     val mime = format.getString(android.media.MediaFormat.KEY_MIME) ?: continue
                     if (mime.startsWith("video/") || (includeAudio && mime.startsWith("audio/"))) {
                         extractor!!.selectTrack(i)
                         tracks[i] = muxer!!.addTrack(format)
-                        if (mime.startsWith("video/")) hasVideoTrack = true
+                        if (format.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                            maxInputSize = maxOf(maxInputSize, format.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE))
+                        }
+                        if (mime.startsWith("video/")) {
+                            hasVideoTrack = true
+                            if (format.containsKey(android.media.MediaFormat.KEY_ROTATION)) {
+                                orientationHint = format.getInteger(android.media.MediaFormat.KEY_ROTATION)
+                            }
+                        }
                     }
                 }
                 require(hasVideoTrack && tracks.isNotEmpty())
+                require(maxInputSize in 1..(64 * 1024 * 1024))
+                if (orientationHint in setOf(0, 90, 180, 270)) muxer!!.setOrientationHint(orientationHint)
                 muxer!!.start()
-                val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
+                val buffer = java.nio.ByteBuffer.allocate(maxInputSize)
                 val info = android.media.MediaCodec.BufferInfo()
                 extractor!!.seekTo(startUs, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 val syncStartUs = extractor!!.sampleTime.coerceAtLeast(0L)
