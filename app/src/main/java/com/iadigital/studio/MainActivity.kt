@@ -644,7 +644,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value) }
                 saving.value = false
-                status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed"
+                status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed · check image size, format, and available memory"
             }
         }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)) {
             Text(if (saving.value) "Saving…" else "Export edited photo")
