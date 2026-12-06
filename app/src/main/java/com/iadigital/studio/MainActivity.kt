@@ -1234,6 +1234,17 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                 var videoOutputTrack = -1
                 var maxInputSize = 4 * 1024 * 1024
                 var orientationHint = 0
+                val metadataRetriever = android.media.MediaMetadataRetriever()
+                try {
+                    metadataRetriever.setDataSource(context, source)
+                    orientationHint = metadataRetriever
+                        .extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                        ?.toIntOrNull() ?: 0
+                } catch (_: Exception) {
+                    // Fall back to rotation metadata exposed by the selected video track.
+                } finally {
+                    metadataRetriever.release()
+                }
                 for (i in 0 until extractor!!.trackCount) {
                     val format = extractor!!.getTrackFormat(i)
                     val mime = format.getString(android.media.MediaFormat.KEY_MIME) ?: continue
@@ -1246,7 +1257,9 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                         if (mime.startsWith("video/")) {
                             hasVideoTrack = true
                             videoOutputTrack = tracks.getValue(i)
-                            if (format.containsKey(android.media.MediaFormat.KEY_ROTATION)) {
+                            if (orientationHint !in setOf(0, 90, 180, 270) &&
+                                format.containsKey(android.media.MediaFormat.KEY_ROTATION)
+                            ) {
                                 orientationHint = format.getInteger(android.media.MediaFormat.KEY_ROTATION)
                             }
                         }
