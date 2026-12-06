@@ -16,14 +16,16 @@ internal data class PhotoOverlayLayer(
     val x: Float = 0.5f,
     val y: Float = 0.5f,
     val scale: Float = 1f,
-    val color: String = "#FFFFFFFF"
+    val color: String = "#FFFFFFFF",
+    val visible: Boolean = true
 )
 
 internal data class PhotoBrushStroke(
     val points: List<Float>,
     val color: String = "#FFFFFFFF",
     val width: Float = 0.008f,
-    val isEraser: Boolean = false
+    val isEraser: Boolean = false,
+    val visible: Boolean = true
 )
 
 internal data class PhotoShapeLayer(
@@ -33,7 +35,8 @@ internal data class PhotoShapeLayer(
     val endX: Float,
     val endY: Float,
     val color: String = "#FFFFFFFF",
-    val width: Float = 0.008f
+    val width: Float = 0.008f,
+    val visible: Boolean = true
 )
 
 internal data class PhotoEditProject(
@@ -104,7 +107,8 @@ internal object PhotoEditProjectStore {
                             points = points,
                             color = item.optString("color", "#FFFFFFFF"),
                             width = item.optDouble("width", 0.008).toFloat(),
-                            isEraser = item.optBoolean("isEraser", false)
+                            isEraser = item.optBoolean("isEraser", false),
+                            visible = item.optBoolean("visible", true)
                         )
                     }
                 }.orEmpty(),
@@ -118,7 +122,8 @@ internal object PhotoEditProjectStore {
                             endX = item.optDouble("endX", 0.5).toFloat(),
                             endY = item.optDouble("endY", 0.5).toFloat(),
                             color = item.optString("color", "#FFFFFFFF"),
-                            width = item.optDouble("width", 0.008).toFloat()
+                            width = item.optDouble("width", 0.008).toFloat(),
+                            visible = item.optBoolean("visible", true)
                         )
                     }
                 }.orEmpty(),
@@ -132,7 +137,8 @@ internal object PhotoEditProjectStore {
                             x = item.optDouble("x", 0.5).toFloat(),
                             y = item.optDouble("y", 0.5).toFloat(),
                             scale = item.optDouble("scale", 1.0).toFloat(),
-                            color = item.optString("color", "#FFFFFFFF")
+                            color = item.optString("color", "#FFFFFFFF"),
+                            visible = item.optBoolean("visible", true)
                         )
                     }
                 }.orEmpty()
@@ -177,6 +183,7 @@ internal object PhotoEditProjectStore {
                         put("color", stroke.color)
                         put("width", stroke.width)
                         put("isEraser", stroke.isEraser)
+                        put("visible", stroke.visible)
                     })
                 }
             })
@@ -190,6 +197,7 @@ internal object PhotoEditProjectStore {
                         put("endY", shape.endY)
                         put("color", shape.color)
                         put("width", shape.width)
+                        put("visible", shape.visible)
                     })
                 }
             })
@@ -203,6 +211,7 @@ internal object PhotoEditProjectStore {
                         put("y", layer.y)
                         put("scale", layer.scale)
                         put("color", layer.color)
+                        put("visible", layer.visible)
                     })
                 }
             })
