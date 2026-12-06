@@ -32,6 +32,13 @@ internal object VideoEditProjectStore {
         }.getOrDefault(VideoEditProject())
     }
 
+    fun remove(context: Context, source: Uri) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_PREFIX + source.toString())
+            .apply()
+    }
+
     fun save(context: Context, source: Uri, project: VideoEditProject) {
         val safe = project.sanitized()
         val json = JSONObject().apply {
