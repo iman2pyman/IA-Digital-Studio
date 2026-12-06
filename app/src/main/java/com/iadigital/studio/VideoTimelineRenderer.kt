@@ -138,7 +138,9 @@ internal object VideoTimelineRenderer {
                             val sampleTime = extractor.sampleTime
                             if (sampleTime >= endUs) break
                             val outputTrack = selected[sourceTrack]
-                            if (outputTrack != null && sampleTime >= effectiveStartUs) {
+                            // Video begins at the next usable sync frame; audio must respect the user's requested in-point.
+                            val trackStartUs = if (outputTrack == videoOutputTrack) effectiveStartUs else requestedStartUs
+                            if (outputTrack != null && sampleTime >= trackStartUs) {
                                 buffer.clear()
                                 val size = extractor.readSampleData(buffer, 0)
                                 if (size < 0) break
