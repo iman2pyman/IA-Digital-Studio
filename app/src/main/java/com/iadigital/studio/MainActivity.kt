@@ -489,6 +489,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val brushStrokes = remember(asset.uri) {
         mutableStateListOf<PhotoBrushStroke>().apply { addAll(savedProject.brushStrokes) }
     }
+    val photoShapes = remember(asset.uri) {
+        mutableStateListOf<PhotoShapeLayer>().apply { addAll(savedProject.shapes) }
+    }
+    val shapeMode = remember(asset.uri) { mutableStateOf("free") }
     val brushEnabled = remember(asset.uri) { mutableStateOf(false) }
     val brushEraser = remember(asset.uri) { mutableStateOf(false) }
     val brushColor = remember(asset.uri) { mutableStateOf("#FFFFFFFF") }
@@ -521,7 +525,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         asset.uri, brightness.value, contrast.value, saturation.value,
         temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, vibrance.value, exposure.value,
         rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value,
-        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList()
+        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList()
     ) {
         PhotoEditProjectStore.save(
             context, asset.uri,
@@ -547,7 +551,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 exportFormat = exportFormat.value,
                 jpegQuality = jpegQuality.value,
                 overlays = overlays.toList(),
-                brushStrokes = brushStrokes.toList()
+                brushStrokes = brushStrokes.toList(),
+                shapes = photoShapes.toList()
             )
         )
     }
@@ -587,8 +592,13 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 imageWidth = image.drawable?.intrinsicWidth ?: 0,
                 imageHeight = image.drawable?.intrinsicHeight ?: 0,
                 strokes = brushStrokes.toList(),
+                shapes = photoShapes.toList(),
+                shapeMode = shapeMode.value,
                 onStrokeFinished = { stroke ->
                     if (brushStrokes.size < 100) brushStrokes.add(stroke)
+                },
+                onShapeFinished = { shape ->
+                    if (photoShapes.size < 100) photoShapes.add(shape)
                 }
             )
             while (frame.childCount > 3) frame.removeViewAt(frame.childCount - 1)
@@ -614,6 +624,17 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
         }, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
         Text("Drawing & retouch", color = StudioCyan, fontWeight = FontWeight.Bold)
+        Text("Shape tool", color = Color.White, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("free" to "Freehand", "line" to "Line", "rect" to "Rectangle", "ellipse" to "Ellipse").forEach { (mode, label) ->
+                Button(
+                    onClick = { shapeMode.value = mode; brushEraser.value = false; brushEnabled.value = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = if (shapeMode.value == mode) StudioViolet else StudioSurface),
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp)
+                ) { Text(label, fontSize = 10.sp, maxLines = 1) }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { brushEnabled.value = !brushEnabled.value },
@@ -663,7 +684,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             Text("Brush opacity · ${(brushOpacity.value * 100f).toInt()}%", color = Color.White, fontSize = 12.sp)
         }
         Slider(value = brushOpacity.value, onValueChange = { brushOpacity.value = it }, valueRange = 0.05f..1f)
-        Text("Draw directly over the preview. Turn drawing off to use the editor controls.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+        Text(
+            if (shapeMode.value == "free") "Draw directly over the preview." else "Drag on the photo to create the selected shape.",
+            color = Color(0xFFAAA9BD),
+            fontSize = 11.sp
+        )
         Text("Text & sticker layers", color = StudioCyan, fontWeight = FontWeight.Bold)
         TextField(
             value = overlayInput.value,
@@ -793,7 +818,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList(), brushStrokes.toList()) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList()) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed · check image size, format, and available memory"
             }
