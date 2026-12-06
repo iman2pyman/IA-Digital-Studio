@@ -489,6 +489,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val selectedOverlayId = remember(asset.uri) {
         mutableStateOf(savedProject.overlays.lastOrNull()?.id)
     }
+    val selectedLayerKey = remember(asset.uri) {
+        mutableStateOf(savedProject.overlays.lastOrNull()?.id?.let { "overlay:$it" })
+    }
     val brushStrokes = remember(asset.uri) {
         mutableStateListOf<PhotoBrushStroke>().apply { addAll(savedProject.brushStrokes) }
     }
@@ -655,6 +658,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         }
                         android.view.MotionEvent.ACTION_UP -> {
                             selectedOverlayId.value = layer.id
+                            selectedLayerKey.value = "overlay:${layer.id}"
                             val currentIndex = overlays.indexOfFirst { it.id == layer.id }
                             if (currentIndex >= 0) {
                                 overlays[currentIndex] = overlays[currentIndex].copy(
@@ -762,104 +766,102 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             color = Color(0xFFAAA9BD),
             fontSize = 11.sp
         )
-        if (photoShapes.isNotEmpty()) {
-            Text("Shape layers · ${photoShapes.size}", color = StudioCyan, fontWeight = FontWeight.Bold)
-            photoShapes.forEachIndexed { index, shape ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "${index + 1}. ${when (shape.kind) { "line" -> "Line"; "rect" -> "Rectangle"; else -> "Ellipse" }}",
-                        color = Color.White,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(onClick = { photoShapes.removeAt(index) }) { Text("Remove") }
-                }
-            }
-        }
-        Text("Text & sticker layers", color = StudioCyan, fontWeight = FontWeight.Bold)
-        TextField(
-            value = overlayInput.value,
-            onValueChange = { overlayInput.value = it.take(120) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Write text for your photo") }
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                enabled = overlayInput.value.isNotBlank() && overlays.size < 40,
-                onClick = {
-                    val layer = PhotoOverlayLayer(text = overlayInput.value.trim())
-                    overlays.add(layer)
-                    selectedOverlayId.value = layer.id
-                    overlayInput.value = ""
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text("Add text") }
-            Button(
-                enabled = overlays.size < 40,
-                onClick = {
-                    val layer = PhotoOverlayLayer(text = "✨", kind = "sticker", scale = 1.5f)
-                    overlays.add(layer)
-                    selectedOverlayId.value = layer.id
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text("Add ✨") }
-            Button(
-                enabled = overlays.size < 40,
-                onClick = {
-                    val layer = PhotoOverlayLayer(text = "❤️", kind = "sticker", scale = 1.5f)
-                    overlays.add(layer)
-                    selectedOverlayId.value = layer.id
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text("Add ❤️") }
-        }
+        Text("Unified layers · ${overlays.size + photoShapes.size + brushStrokes.size}", color = StudioCyan, fontWeight = FontWeight.Bold)
+        Text("Select any layer to manage its order or remove it. Changes are saved automatically.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
         overlays.forEachIndexed { index, layer ->
+            val key = "overlay:${layer.id}"
+            val selected = selectedLayerKey.value == key
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (selectedOverlayId.value == layer.id) Color(0xFF30264A) else StudioSurface
-                ),
+                modifier = Modifier.fillMaxWidth().clickable {
+                    selectedLayerKey.value = key
+                    selectedOverlayId.value = layer.id
+                },
+                colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF30264A) else StudioSurface),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        "${if (selectedOverlayId.value == layer.id) "Selected · " else ""}${layer.text}",
-                        color = Color.White,
-                        modifier = Modifier.fillMaxWidth().clickable { selectedOverlayId.value = layer.id }
-                    )
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${if (layer.kind == "sticker") "Sticker" else "Text"} · ${layer.text}", color = Color.White)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(
-                            enabled = index < overlays.lastIndex,
-                            onClick = {
-                                val item = overlays.removeAt(index)
-                                overlays.add(index + 1, item)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Forward") }
-                        Button(
-                            enabled = index > 0,
-                            onClick = {
-                                val item = overlays.removeAt(index)
-                                overlays.add(index - 1, item)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Back") }
+                        Button(enabled = index < overlays.lastIndex, onClick = {
+                            val item = overlays.removeAt(index)
+                            overlays.add(index + 1, item)
+                            selectedLayerKey.value = key
+                            selectedOverlayId.value = layer.id
+                        }, modifier = Modifier.weight(1f)) { Text("Forward") }
+                        Button(enabled = index > 0, onClick = {
+                            val item = overlays.removeAt(index)
+                            overlays.add(index - 1, item)
+                            selectedLayerKey.value = key
+                            selectedOverlayId.value = layer.id
+                        }, modifier = Modifier.weight(1f)) { Text("Back") }
                         Button(onClick = {
                             overlays.removeAt(index)
                             if (selectedOverlayId.value == layer.id) {
-                                selectedOverlayId.value = overlays.getOrNull(index.coerceAtMost(overlays.lastIndex))?.id
+                                selectedOverlayId.value = overlays.lastOrNull()?.id
                             }
+                            if (selected) selectedLayerKey.value = null
                         }, modifier = Modifier.weight(1f)) { Text("Remove") }
                     }
-                    Text("Horizontal position", color = Color(0xFFAAA9BD), fontSize = 11.sp)
-                    Slider(value = layer.x, onValueChange = { overlays[index] = layer.copy(x = it) })
-                    Text("Vertical position", color = Color(0xFFAAA9BD), fontSize = 11.sp)
-                    Slider(value = layer.y, onValueChange = { overlays[index] = layer.copy(y = it) })
-                    Text("Layer size", color = Color(0xFFAAA9BD), fontSize = 11.sp)
-                    Slider(value = layer.scale, onValueChange = { overlays[index] = layer.copy(scale = it) }, valueRange = 0.5f..3f)
+                    if (selected) {
+                        Text("Horizontal position", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                        Slider(value = layer.x, onValueChange = { overlays[index] = layer.copy(x = it) })
+                        Text("Vertical position", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                        Slider(value = layer.y, onValueChange = { overlays[index] = layer.copy(y = it) })
+                        Text("Layer size", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                        Slider(value = layer.scale, onValueChange = { overlays[index] = layer.copy(scale = it) }, valueRange = 0.5f..3f)
+                    }
+                }
+            }
+        }
+        photoShapes.forEachIndexed { index, shape ->
+            val key = "shape:${index}"
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { selectedLayerKey.value = key },
+                colors = CardDefaults.cardColors(containerColor = if (selectedLayerKey.value == key) Color(0xFF30264A) else StudioSurface),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("${index + 1}. Shape · ${shape.kind}", color = Color.White, modifier = Modifier.weight(1f))
+                    Button(enabled = index < photoShapes.lastIndex, onClick = {
+                        val item = photoShapes.removeAt(index)
+                        photoShapes.add(index + 1, item)
+                        selectedLayerKey.value = "shape:${index + 1}"
+                    }) { Text("↑") }
+                    Button(enabled = index > 0, onClick = {
+                        val item = photoShapes.removeAt(index)
+                        photoShapes.add(index - 1, item)
+                        selectedLayerKey.value = "shape:${index - 1}"
+                    }) { Text("↓") }
+                    Button(onClick = {
+                        photoShapes.removeAt(index)
+                        if (selectedLayerKey.value == key) selectedLayerKey.value = null
+                    }) { Text("×") }
+                }
+            }
+        }
+        brushStrokes.forEachIndexed { index, stroke ->
+            val key = "stroke:${index}"
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { selectedLayerKey.value = key },
+                colors = CardDefaults.cardColors(containerColor = if (selectedLayerKey.value == key) Color(0xFF30264A) else StudioSurface),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("${index + 1}. ${if (stroke.isEraser) "Eraser stroke" else "Brush stroke"}", color = Color.White, modifier = Modifier.weight(1f))
+                    Button(enabled = index < brushStrokes.lastIndex, onClick = {
+                        val item = brushStrokes.removeAt(index)
+                        brushStrokes.add(index + 1, item)
+                        selectedLayerKey.value = "stroke:${index + 1}"
+                    }) { Text("↑") }
+                    Button(enabled = index > 0, onClick = {
+                        val item = brushStrokes.removeAt(index)
+                        brushStrokes.add(index - 1, item)
+                        selectedLayerKey.value = "stroke:${index - 1}"
+                    }) { Text("↓") }
+                    Button(onClick = {
+                        brushStrokes.removeAt(index)
+                        if (selectedLayerKey.value == key) selectedLayerKey.value = null
+                    }) { Text("×") }
                 }
             }
         }
