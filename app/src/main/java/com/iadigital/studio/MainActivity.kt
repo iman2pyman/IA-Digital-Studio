@@ -60,6 +60,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val StudioBackground = Color(0xFF090A12)
 private val StudioSurface = Color(0xFF171927)
@@ -98,6 +102,7 @@ private fun StudioApp() {
     val assets = remember { mutableStateListOf<MediaAsset>() }
     val screen = remember { mutableStateOf("home") }
     val message = remember { mutableStateOf("Choose media to begin editing on your device.") }
+    val editingAsset = remember { mutableStateOf<MediaAsset?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(20)
@@ -119,11 +124,14 @@ private fun StudioApp() {
         }
     }
 
-    if (screen.value == "workspace") {
+    if (screen.value == "editor" && editingAsset.value != null) {
+        PhotoEditorScreen(asset = editingAsset.value!!, onBack = { screen.value = "workspace" })
+    } else if (screen.value == "workspace") {
         WorkspaceScreen(
             assets = assets,
             message = message.value,
             onBack = { screen.value = "home" },
+            onEditPhoto = { asset -> editingAsset.value = asset; screen.value = "editor" },
             onAddPhotos = {
                 imagePicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -302,6 +310,7 @@ private fun WorkspaceScreen(
     assets: List<MediaAsset>,
     message: String,
     onBack: () -> Unit,
+    onEditPhoto: (MediaAsset) -> Unit,
     onAddPhotos: () -> Unit,
     onAddVideos: () -> Unit
 ) {
@@ -346,7 +355,7 @@ private fun WorkspaceScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(assets, key = { it.uri.toString() }) { asset ->
-                    MediaCard(asset)
+                    MediaCard(asset, onClick = { if (!asset.isVideo) onEditPhoto(asset) })
                 }
             }
         }
@@ -354,8 +363,9 @@ private fun WorkspaceScreen(
 }
 
 @Composable
-private fun MediaCard(asset: MediaAsset) {
+private fun MediaCard(asset: MediaAsset, onClick: () -> Unit) {
     Card(
+        modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = StudioSurface)
     ) {
@@ -424,5 +434,83 @@ private fun StudioToolCard(
                 Text(subtitle, color = Color(0xFF9293A8), fontSize = 11.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val brightness = remember { mutableStateOf(0f) }
+    val contrast = remember { mutableStateOf(1f) }
+    val saturation = remember { mutableStateOf(1f) }
+    val rotation = remember { mutableStateOf(0f) }
+    val status = remember { mutableStateOf("Original image remains unchanged.") }
+    val saving = remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(StudioBackground).padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
+            Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        AndroidView(factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageURI(asset.uri) } },
+            update = { view -> view.setImageURI(asset.uri); view.rotation = rotation.value; view.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value)) },
+            modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
+        Text("Brightness", color = Color.White)
+        Slider(value = brightness.value, onValueChange = { brightness.value = it }, valueRange = -100f..100f)
+        Text("Contrast", color = Color.White)
+        Slider(value = contrast.value, onValueChange = { contrast.value = it }, valueRange = 0.5f..2f)
+        Text("Saturation", color = Color.White)
+        Slider(value = saturation.value, onValueChange = { saturation.value = it }, valueRange = 0f..2f)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { rotation.value = (rotation.value + 90f) % 360f }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
+            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; rotation.value = 0f }, modifier = Modifier.weight(1f)) { Text("Reset") }
+        }
+        Button(enabled = !saving.value, onClick = {
+            saving.value = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value) }
+                saving.value = false
+                status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed"
+            }
+        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)) {
+            Text(if (saving.value) "Saving…" else "Export edited photo")
+        }
+        Text(status.value, color = StudioCyan, fontSize = 12.sp)
+    }
+}
+
+private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float): android.graphics.ColorMatrix {
+    val sat = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
+    val offset = (1f - contrast) * 128f + brightness
+    val con = android.graphics.ColorMatrix(floatArrayOf(contrast,0f,0f,0f,offset, 0f,contrast,0f,0f,offset, 0f,0f,contrast,0f,offset, 0f,0f,0f,1f,0f))
+    sat.postConcat(con)
+    return sat
+}
+
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float): Boolean {
+    val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
+    var rotated: android.graphics.Bitmap = source
+    if (rotation % 360f != 0f) {
+        val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
+        rotated = android.graphics.Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    }
+    val output = android.graphics.Bitmap.createBitmap(rotated.width, rotated.height, android.graphics.Bitmap.Config.ARGB_8888)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness, contrast, saturation)) }
+    android.graphics.Canvas(output).drawBitmap(rotated, 0f, 0f, paint)
+    val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".jpg")
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/IA Digital Studio")
+        put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+    }
+    return try {
+        val target = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        val written = context.contentResolver.openOutputStream(target)?.use { output.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) } ?: false
+        if (written) { values.clear(); values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0); context.contentResolver.update(target, values, null, null); true }
+        else { context.contentResolver.delete(target, null, null); false }
+    } catch (_: Exception) { false } finally {
+        if (rotated !== source) rotated.recycle()
+        output.recycle()
+        source.recycle()
     }
 }
