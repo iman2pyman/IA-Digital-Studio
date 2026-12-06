@@ -40,6 +40,7 @@ gradle assembleDebug
 - Vignette and creative color presets
 - Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets with adjustable horizontal/vertical framing; the live preview applies the same transform and crop geometry as the exported image
 - JPEG/PNG export with configurable JPEG quality; MediaStore publishing is version-gated for Android 8+ compatibility
+- Large-photo export checks source dimensions and estimated heap headroom before full-resolution decoding; it fails safely rather than silently reducing output quality when memory is insufficient
 - Automatic local persistence of edit parameters
 - Live crop preview uses the same rotation, flip, crop ratio, and crop-position geometry as the final export
 
