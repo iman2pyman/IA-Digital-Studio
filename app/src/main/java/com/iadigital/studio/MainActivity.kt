@@ -815,6 +815,7 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val includeAudio = remember(asset.uri) { mutableStateOf(savedProject.includeAudio) }
     val ready = remember(asset.uri) { mutableStateOf(false) }
     val busy = remember(asset.uri) { mutableStateOf(false) }
+    val playing = remember(asset.uri) { mutableStateOf(false) }
     val status = remember(asset.uri) { mutableStateOf("Loading video…") }
     val player = remember(asset.uri) { mutableStateOf<android.widget.VideoView?>(null) }
 
@@ -849,8 +850,10 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     ready.value = true
                     status.value = "Preview ready · trim range restored"
                     start()
+                    playing.value = true
                 }
-                setOnErrorListener { _, _, _ -> status.value = "Cannot preview this video"; true }
+                setOnCompletionListener { playing.value = false }
+                setOnErrorListener { _, _, _ -> playing.value = false; status.value = "Cannot preview this video"; true }
                 player.value = this
             }
         }, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
@@ -869,7 +872,21 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             valueRange = 1f..duration.value
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { player.value?.seekTo(start.value.toInt()); player.value?.start() }, modifier = Modifier.weight(1f)) { Text("Preview") }
+            Button(onClick = {
+                val video = player.value
+                if (video != null) {
+                    if (video.isPlaying) {
+                        video.pause()
+                        playing.value = false
+                    } else {
+                        if (video.currentPosition < start.value.toInt() || video.currentPosition >= end.value.toInt()) {
+                            video.seekTo(start.value.toInt())
+                        }
+                        video.start()
+                        playing.value = true
+                    }
+                }
+            }, modifier = Modifier.weight(1f)) { Text(if (playing.value) "Pause" else "Play") }
             Button(onClick = { start.value = 0f; end.value = duration.value }, modifier = Modifier.weight(1f)) { Text("Reset") }
         }
         Button(onClick = { includeAudio.value = !includeAudio.value }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (includeAudio.value) Color(0xFF24515A) else StudioSurface)) {
