@@ -856,6 +856,8 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val toned = applyVibrance(shadowAdjusted, vibrance)
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
+    var outputUri: Uri? = null
+    var outputCommitted = false
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + if (exportFormat == "PNG") ".png" else ".jpg")
         put(android.provider.MediaStore.Images.Media.MIME_TYPE, if (exportFormat == "PNG") "image/png" else "image/jpeg")
@@ -866,6 +868,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     }
     return try {
         val target = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        outputUri = target
         val written = context.contentResolver.openOutputStream(target)?.use { stream ->
             if (exportFormat == "PNG") toned.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
             else toned.compress(android.graphics.Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(60, 100), stream)
@@ -877,12 +880,13 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
                 }
                 context.contentResolver.update(target, completed, null, null)
             }
+            outputCommitted = true
             true
         } else {
-            context.contentResolver.delete(target, null, null)
             false
         }
     } catch (_: Exception) { false } finally {
+        if (!outputCommitted) outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
         if (cropped !== rotated) cropped.recycle()
         if (rotated !== source) rotated.recycle()
         if (!output.isRecycled) output.recycle()
