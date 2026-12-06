@@ -53,6 +53,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -464,21 +465,48 @@ private fun StudioToolCard(
 private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val brightness = remember { mutableStateOf(0f) }
-    val contrast = remember { mutableStateOf(1f) }
-    val saturation = remember { mutableStateOf(1f) }
-    val temperature = remember { mutableStateOf(0f) }
-    val tint = remember { mutableStateOf(0f) }
-    val hue = remember { mutableStateOf(0f) }
-    val vignette = remember { mutableStateOf(0f) }
-    val exportFormat = remember { mutableStateOf("JPEG") }
-    val jpegQuality = remember { mutableStateOf(95f) }
-    val rotation = remember { mutableStateOf(0f) }
-    val cropRatio = remember { mutableStateOf(0f) }
-    val filterPreset = remember { mutableStateOf("Original") }
-    val flipHorizontal = remember { mutableStateOf(false) }
-    val flipVertical = remember { mutableStateOf(false) }
-    val status = remember { mutableStateOf("Original image remains unchanged.") }
+    val savedProject = remember(asset.uri) { PhotoEditProjectStore.load(context, asset.uri) }
+    val brightness = remember(asset.uri) { mutableStateOf(savedProject.brightness) }
+    val contrast = remember(asset.uri) { mutableStateOf(savedProject.contrast) }
+    val saturation = remember(asset.uri) { mutableStateOf(savedProject.saturation) }
+    val temperature = remember(asset.uri) { mutableStateOf(savedProject.temperature) }
+    val tint = remember(asset.uri) { mutableStateOf(savedProject.tint) }
+    val hue = remember(asset.uri) { mutableStateOf(savedProject.hue) }
+    val vignette = remember(asset.uri) { mutableStateOf(savedProject.vignette) }
+    val exportFormat = remember(asset.uri) { mutableStateOf(savedProject.exportFormat) }
+    val jpegQuality = remember(asset.uri) { mutableStateOf(savedProject.jpegQuality) }
+    val rotation = remember(asset.uri) { mutableStateOf(savedProject.rotation) }
+    val cropRatio = remember(asset.uri) { mutableStateOf(savedProject.cropRatio) }
+    val filterPreset = remember(asset.uri) { mutableStateOf(savedProject.filterPreset) }
+    val flipHorizontal = remember(asset.uri) { mutableStateOf(savedProject.flipHorizontal) }
+    val flipVertical = remember(asset.uri) { mutableStateOf(savedProject.flipVertical) }
+    val status = remember(asset.uri) { mutableStateOf("Edits are saved automatically. Original image remains unchanged.") }
+    LaunchedEffect(
+        asset.uri, brightness.value, contrast.value, saturation.value,
+        temperature.value, tint.value, hue.value, vignette.value,
+        rotation.value, cropRatio.value, filterPreset.value,
+        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value
+    ) {
+        PhotoEditProjectStore.save(
+            context, asset.uri,
+            PhotoEditProject(
+                brightness = brightness.value,
+                contrast = contrast.value,
+                saturation = saturation.value,
+                temperature = temperature.value,
+                tint = tint.value,
+                hue = hue.value,
+                vignette = vignette.value,
+                rotation = rotation.value,
+                cropRatio = cropRatio.value,
+                filterPreset = filterPreset.value,
+                flipHorizontal = flipHorizontal.value,
+                flipVertical = flipVertical.value,
+                exportFormat = exportFormat.value,
+                jpegQuality = jpegQuality.value
+            )
+        )
+    }
     val saving = remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(StudioBackground).verticalScroll(rememberScrollState()).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
