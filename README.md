@@ -61,3 +61,5 @@ gradle assembleDebug
 The workspace now includes a local multi-clip timeline editor for imported videos. Users can add workspace videos, reorder clips, remove clips, and adjust each source range in five-percent increments. Timeline projects are stored locally as versioned JSON, independently of the original media, and restored when the timeline is reopened.
 
 The timeline currently saves edit decisions only. Combined multi-clip video rendering, transitions, audio mixing, and frame-accurate timeline controls are not implemented yet.
+
+Timeline project settings now include 16:9, 9:16, and 1:1 canvas presets, 24/30/60 FPS choices, and a per-clip mute flag. These settings are persisted locally with the clip order and source trim fractions. They are edit metadata only until the multi-clip render pipeline is implemented.
