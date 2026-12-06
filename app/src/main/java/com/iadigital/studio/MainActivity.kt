@@ -882,7 +882,22 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
 }
 
 private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float): Boolean {
-    val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
+    return try {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            android.graphics.BitmapFactory.decodeStream(it, null, bounds)
+        } ?: return false
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+        val pixelCount = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+        val runtime = Runtime.getRuntime()
+        val usedHeap = runtime.totalMemory() - runtime.freeMemory()
+        val availableHeap = (runtime.maxMemory() - usedHeap).coerceAtLeast(0L)
+        // Reserve headroom for source, transform, tone-map, and encoder buffers.
+        val estimatedPeakBytes = pixelCount * 14L
+        if (estimatedPeakBytes > availableHeap * 0.80f) return false
+        val source = context.contentResolver.openInputStream(uri)?.use {
+            android.graphics.BitmapFactory.decodeStream(it)
+        } ?: return false
     var rotated: android.graphics.Bitmap = source
     if (rotation % 360f != 0f || flipHorizontal || flipVertical) {
         val matrix = android.graphics.Matrix().apply { postRotate(rotation); postScale(if (flipHorizontal) -1f else 1f, if (flipVertical) -1f else 1f) }
@@ -954,6 +969,9 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         if (!source.isRecycled) source.recycle()
         if (!output.isRecycled) output.recycle()
         if (toned !== output && !toned.isRecycled) toned.recycle()
+    }
+    } catch (_: OutOfMemoryError) {
+        false
     }
 }
 
