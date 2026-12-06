@@ -91,14 +91,13 @@ internal object VideoTimelineRenderer {
                         val selected = mutableMapOf<Int, Int>()
                         for (track in 0 until extractor.trackCount) {
                             val format = extractor.getTrackFormat(track)
-                            val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
                             when {
-                                mime.startsWith("video/") -> {
+                                track == source.videoTrack -> {
                                     require(formatSignature(format) == referenceVideoSignature)
                                     extractor.selectTrack(track)
                                     selected[track] = videoOutputTrack
                                 }
-                                mime.startsWith("audio/") && !clip.muted && audioOutputTrack != null -> {
+                                track == source.audioTrack && !clip.muted && audioOutputTrack != null -> {
                                     val expected = referenceAudio ?: continue
                                     require(formatSignature(format) == formatSignature(expected))
                                     extractor.selectTrack(track)
@@ -134,9 +133,9 @@ internal object VideoTimelineRenderer {
                 }
                 muxer.stop()
                 muxerStarted = false
+                muxer.release()
+                muxer = null
             }
-            muxer.release()
-            muxer = null
             val completed = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
             resolver.update(outputUri, completed, null, null)
             return Result.success(outputUri)
