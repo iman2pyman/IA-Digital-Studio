@@ -8,6 +8,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import java.nio.ByteBuffer
 
@@ -34,6 +35,7 @@ internal object VideoTimelineRenderer {
         var outputUri: Uri? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false
+        var outputCommitted = false
         try {
             project.clips.forEach { clip ->
                 val info = inspectSource(context, clip.uri)
@@ -64,8 +66,10 @@ internal object VideoTimelineRenderer {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, "IA_Studio_Timeline_${System.currentTimeMillis()}.mp4")
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/IA Digital Studio")
-                put(MediaStore.Video.Media.IS_PENDING, 1)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put("relative_path", "Movies/IA Digital Studio")
+                    put("is_pending", 1)
+                }
             }
             val destinationUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                 ?: error("Unable to create output video")
@@ -156,8 +160,11 @@ internal object VideoTimelineRenderer {
                     muxer = null
                 }
             }
-            val completed = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-            resolver.update(destinationUri, completed, null, null)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val completed = ContentValues().apply { put("is_pending", 0) }
+                resolver.update(destinationUri, completed, null, null)
+            }
+            outputCommitted = true
             return Result.success(destinationUri)
         } catch (error: Exception) {
             return Result.failure(error)
@@ -166,12 +173,8 @@ internal object VideoTimelineRenderer {
             runCatching { muxer?.release() }
             sources.clear()
             val cleanupUri = outputUri
-            if (cleanupUri != null) {
-                val pending = runCatching {
-                    resolver.query(cleanupUri, arrayOf(MediaStore.Video.Media.IS_PENDING), null, null, null)
-                        ?.use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 } ?: true
-                }.getOrDefault(true)
-                if (pending) runCatching { resolver.delete(cleanupUri, null, null) }
+            if (!outputCommitted && cleanupUri != null) {
+                runCatching { resolver.delete(cleanupUri, null, null) }
             }
         }
     }
