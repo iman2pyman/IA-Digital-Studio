@@ -859,8 +859,10 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + if (exportFormat == "PNG") ".png" else ".jpg")
         put(android.provider.MediaStore.Images.Media.MIME_TYPE, if (exportFormat == "PNG") "image/png" else "image/jpeg")
-        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/IA Digital Studio")
-        put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/IA Digital Studio")
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+        }
     }
     return try {
         val target = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
@@ -868,8 +870,18 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
             if (exportFormat == "PNG") toned.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
             else toned.compress(android.graphics.Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(60, 100), stream)
         } ?: false
-        if (written) { values.clear(); values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0); context.contentResolver.update(target, values, null, null); true }
-        else { context.contentResolver.delete(target, null, null); false }
+        if (written) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val completed = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                }
+                context.contentResolver.update(target, completed, null, null)
+            }
+            true
+        } else {
+            context.contentResolver.delete(target, null, null)
+            false
+        }
     } catch (_: Exception) { false } finally {
         if (cropped !== rotated) cropped.recycle()
         if (rotated !== source) rotated.recycle()
