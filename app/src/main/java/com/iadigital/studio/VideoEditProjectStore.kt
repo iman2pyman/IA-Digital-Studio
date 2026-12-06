@@ -7,12 +7,13 @@ import org.json.JSONObject
 /** Stores a video's selected trim range as normalized fractions of its duration. */
 internal data class VideoEditProject(
     val startFraction: Float = 0f,
-    val endFraction: Float = 1f
+    val endFraction: Float = 1f,
+    val includeAudio: Boolean = true
 ) {
     fun sanitized(): VideoEditProject {
         val safeStart = startFraction.coerceIn(0f, 0.999f)
         val safeEnd = endFraction.coerceIn(safeStart + 0.001f, 1f)
-        return VideoEditProject(safeStart, safeEnd)
+        return VideoEditProject(safeStart, safeEnd, includeAudio)
     }
 }
 
@@ -27,7 +28,8 @@ internal object VideoEditProjectStore {
             val json = JSONObject(raw)
             VideoEditProject(
                 startFraction = json.optDouble("start", 0.0).toFloat(),
-                endFraction = json.optDouble("end", 1.0).toFloat()
+                endFraction = json.optDouble("end", 1.0).toFloat(),
+                includeAudio = json.optBoolean("includeAudio", true)
             ).sanitized()
         }.getOrDefault(VideoEditProject())
     }
@@ -44,6 +46,7 @@ internal object VideoEditProjectStore {
         val json = JSONObject().apply {
             put("start", safe.startFraction)
             put("end", safe.endFraction)
+            put("includeAudio", safe.includeAudio)
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
