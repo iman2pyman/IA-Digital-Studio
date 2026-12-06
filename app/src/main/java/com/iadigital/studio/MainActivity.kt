@@ -608,22 +608,23 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long)
                 val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
                 val info = android.media.MediaCodec.BufferInfo()
                 extractor!!.seekTo(startUs, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val syncStartUs = extractor!!.sampleTime.coerceAtLeast(0L)
                 var wrote = false
                 while (true) {
                     val track = extractor!!.sampleTrackIndex
                     if (track < 0 || extractor!!.sampleTime >= endUs) break
                     val time = extractor!!.sampleTime
-                    if (time >= startUs) {
-                        buffer.clear()
-                        val size = extractor!!.readSampleData(buffer, 0)
-                        if (size < 0) break
-                        info.set(0, size, time - startUs, extractor!!.sampleFlags)
-                        muxer!!.writeSampleData(tracks.getValue(track), buffer, info)
-                        wrote = true
-                    }
+                    buffer.clear()
+                    val size = extractor!!.readSampleData(buffer, 0)
+                    if (size < 0) break
+                    info.set(0, size, (time - syncStartUs).coerceAtLeast(0L), extractor!!.sampleFlags)
+                    muxer!!.writeSampleData(tracks.getValue(track), buffer, info)
+                    wrote = true
                     if (!extractor!!.advance()) break
                 }
                 muxer!!.stop()
+                muxer!!.release()
+                muxer = null
                 require(wrote)
             }
         }
