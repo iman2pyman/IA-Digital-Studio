@@ -657,9 +657,23 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 enabled = brushStrokes.isNotEmpty(),
                 onClick = { brushStrokes.clear() },
                 modifier = Modifier.weight(1f)
-            ) { Text("Clear all") }
+            ) { Text("Clear strokes") }
         }
-        Text("Brush color", color = Color.White, fontSize = 12.sp)
+        if (shapeMode.value != "free") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = photoShapes.isNotEmpty(),
+                    onClick = { photoShapes.removeAt(photoShapes.lastIndex) },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Undo shape") }
+                Button(
+                    enabled = photoShapes.isNotEmpty(),
+                    onClick = { photoShapes.clear() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Clear shapes") }
+            }
+        }
+        Text(if (shapeMode.value == "free") "Brush color" else "Shape color", color = Color.White, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("#FFFFFFFF", "#FFFF5252", "#FFFFD740", "#FF40C4FF", "#FF69F0AE").forEach { color ->
                 Button(
@@ -671,7 +685,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
         }
         Text(
-            if (brushEraser.value) "Eraser size" else "Brush size",
+            when {
+                brushEraser.value -> "Eraser size"
+                shapeMode.value != "free" -> "Shape outline width"
+                else -> "Brush size"
+            },
             color = Color.White,
             fontSize = 12.sp
         )
@@ -689,6 +707,22 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             color = Color(0xFFAAA9BD),
             fontSize = 11.sp
         )
+        if (photoShapes.isNotEmpty()) {
+            Text("Shape layers · ${photoShapes.size}", color = StudioCyan, fontWeight = FontWeight.Bold)
+            photoShapes.forEachIndexed { index, shape ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${index + 1}. ${when (shape.kind) { "line" -> "Line"; "rect" -> "Rectangle"; else -> "Ellipse" }}",
+                        color = Color.White,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(onClick = { photoShapes.removeAt(index) }) { Text("Remove") }
+                }
+            }
+        }
         Text("Text & sticker layers", color = StudioCyan, fontWeight = FontWeight.Bold)
         TextField(
             value = overlayInput.value,
