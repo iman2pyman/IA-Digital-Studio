@@ -102,26 +102,30 @@ internal object PhotoEditProjectStore {
             .apply()
     }
 
-    private fun PhotoEditProject.sanitized() = copy(
-        brightness = brightness.coerceIn(-100f, 100f),
-        contrast = contrast.coerceIn(0.5f, 2f),
-        saturation = saturation.coerceIn(0f, 2f),
-        temperature = temperature.coerceIn(-100f, 100f),
-        tint = tint.coerceIn(-100f, 100f),
-        hue = hue.coerceIn(-180f, 180f),
-        vignette = vignette.coerceIn(0f, 1f),
-        shadows = shadows.coerceIn(-100f, 100f),
-        highlights = highlights.coerceIn(-100f, 100f),
-        vibrance = vibrance.coerceIn(-100f, 100f),
-        exposure = exposure.coerceIn(-3f, 3f),
-        rotation = rotation.coerceIn(-360f, 360f),
-        cropRatio = cropRatio.coerceIn(0f, 4f),
-        cropOffsetX = cropOffsetX.coerceIn(-1f, 1f),
-        cropOffsetY = cropOffsetY.coerceIn(-1f, 1f),
+    private fun PhotoEditProject.sanitized(): PhotoEditProject {
+        fun safe(value: Float, fallback: Float, minimum: Float, maximum: Float): Float =
+            (if (value.isFinite()) value else fallback).coerceIn(minimum, maximum)
+        return copy(
+        brightness = safe(brightness, 0f, -100f, 100f),
+        contrast = safe(contrast, 1f, 0.5f, 2f),
+        saturation = safe(saturation, 1f, 0f, 2f),
+        temperature = safe(temperature, 0f, -100f, 100f),
+        tint = safe(tint, 0f, -100f, 100f),
+        hue = safe(hue, 0f, -180f, 180f),
+        vignette = safe(vignette, 0f, 0f, 1f),
+        shadows = safe(shadows, 0f, -100f, 100f),
+        highlights = safe(highlights, 0f, -100f, 100f),
+        vibrance = safe(vibrance, 0f, -100f, 100f),
+        exposure = safe(exposure, 0f, -3f, 3f),
+        rotation = safe(rotation, 0f, -360f, 360f),
+        cropRatio = safe(cropRatio, 0f, 0f, 4f),
+        cropOffsetX = safe(cropOffsetX, 0f, -1f, 1f),
+        cropOffsetY = safe(cropOffsetY, 0f, -1f, 1f),
         filterPreset = filterPreset.takeIf {
             it in setOf("Original", "Mono", "Warm", "Cool", "Vintage", "Fade", "Vivid")
         } ?: "Original",
         exportFormat = if (exportFormat == "PNG") "PNG" else "JPEG",
-        jpegQuality = jpegQuality.coerceIn(60f, 100f)
-    )
+        jpegQuality = safe(jpegQuality, 95f, 60f, 100f)
+        )
+    }
 }
