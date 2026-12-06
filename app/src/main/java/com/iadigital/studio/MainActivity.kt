@@ -818,6 +818,8 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
 @Composable
 private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val rendering = remember { mutableStateOf(false) }
     val projectId = "main_timeline"
     val restoredProject = remember(projectId) { VideoTimelineProjectStore.load(context, projectId) }
     val clips = androidx.compose.runtime.remember(projectId, videoAssets) {
@@ -928,8 +930,27 @@ private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Uni
                     colors = ButtonDefaults.buttonColors(containerColor = if (fps.value == rate) StudioViolet else StudioSurface)) { Text("$rate FPS") }
             }
         }
-        Text("Timeline editing is saved locally. Combined multi-clip rendering is not enabled yet.", color = StudioCyan, fontSize = 12.sp)
-        Text(status.value, color = Color(0xFFAAA9BD), fontSize = 12.sp)
+        Button(
+            enabled = clips.size >= 2 && !rendering.value,
+            onClick = {
+                rendering.value = true
+                val projectSnapshot = VideoTimelineProject(clips.toList(), fps.value, canvasWidth.value, canvasHeight.value)
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        VideoTimelineRenderer.render(context, projectSnapshot)
+                    }
+                    rendering.value = false
+                    status.value = result.fold(
+                        { "Rendered video saved: Movies/IA Digital Studio" },
+                        { "Render failed: ${it.message ?: "incompatible source clips"}" }
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)
+        ) { Text(if (rendering.value) "Rendering timeline…" else "Render combined MP4") }
+        Text("Stream-copy rendering requires matching video and audio formats. No re-encoding is performed.", color = Color(0xFFAAA9BD), fontSize = 12.sp)
+        Text(status.value, color = StudioCyan, fontSize = 12.sp)
     }
 }
 
