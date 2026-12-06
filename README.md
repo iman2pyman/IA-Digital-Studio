@@ -18,6 +18,9 @@ app/
       MediaSessionStore.kt
       PhotoEditProjectStore.kt
       VideoEditProjectStore.kt
+      VideoTimelineProjectStore.kt
+      VideoTimelineRenderer.kt
+      StudioEntitlements.kt
     AndroidManifest.xml
 ```
 
@@ -38,6 +41,7 @@ gradle assembleDebug
 - Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets with adjustable horizontal/vertical framing; the live preview applies the same transform and crop geometry as the exported image
 - JPEG/PNG export with configurable JPEG quality; MediaStore publishing is version-gated for Android 8+ compatibility
 - Automatic local persistence of edit parameters
+- Live crop preview uses the same rotation, flip, crop ratio, and crop-position geometry as the final export
 
 ### Video
 - On-device video preview and start/end trimming
@@ -58,7 +62,7 @@ gradle assembleDebug
 
 ## Multi-clip video timeline
 
-The workspace now includes a local multi-clip timeline editor for imported videos. Users can add workspace videos, reorder clips, remove clips, and adjust each source range in five-percent increments. Timeline projects are stored locally as versioned JSON, independently of the original media, and restored when the timeline is reopened.
+The workspace now includes a local multi-clip timeline editor for imported videos. Users can add workspace videos, reorder clips, remove clips, and adjust each source range in five-percent increments. Timeline projects are stored locally as versioned JSON, independently of the original media, and restored when the timeline is reopened. Timeline UI state is keyed by stable media URI values so recomposition does not reset in-progress clip ordering or trims.
 
 The timeline stores non-destructive edit decisions locally. Compatible-source combined MP4 stream-copy export is implemented; transitions, re-encoding, audio mixing, and frame-accurate timeline controls are not implemented yet.
 
