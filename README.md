@@ -63,3 +63,11 @@ The workspace now includes a local multi-clip timeline editor for imported video
 The timeline currently saves edit decisions only. Combined multi-clip video rendering, transitions, audio mixing, and frame-accurate timeline controls are not implemented yet.
 
 Timeline project settings now include 16:9, 9:16, and 1:1 canvas presets, 24/30/60 FPS choices, and a per-clip mute flag. These settings are persisted locally with the clip order and source trim fractions. They are edit metadata only until the multi-clip render pipeline is implemented.
+
+### Multi-clip MP4 export
+- Offline stream-copy rendering combines compatible clips into one MP4 without re-encoding.
+- Per-clip mute settings are honored; enabled audio tracks must share a compatible encoded format.
+- Video codec configuration, dimensions, frame rate, and orientation must match across clips. Incompatible sources are rejected with an explanatory error rather than producing a misleading output.
+- Trim starts are aligned forward to the next video keyframe, so the exported in/out points can differ slightly from the requested positions.
+- Stream-copy preserves the source resolution and frame rate. The timeline's canvas and FPS selections are currently saved as project metadata and do not rescale or re-encode output.
+- Export is written to the device's Movies/IA Digital Studio collection.
