@@ -51,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -482,6 +483,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val savedProject = remember(asset.uri) { PhotoEditProjectStore.load(context, asset.uri) }
+    val overlays = remember(asset.uri) {
+        mutableStateListOf<PhotoOverlayLayer>().apply { addAll(savedProject.overlays) }
+    }
+    val overlayInput = remember(asset.uri) { mutableStateOf("") }
     val brightness = remember(asset.uri) { mutableStateOf(savedProject.brightness) }
     val contrast = remember(asset.uri) { mutableStateOf(savedProject.contrast) }
     val saturation = remember(asset.uri) { mutableStateOf(savedProject.saturation) }
@@ -507,7 +512,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         asset.uri, brightness.value, contrast.value, saturation.value,
         temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, vibrance.value, exposure.value,
         rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value,
-        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value
+        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList()
     ) {
         PhotoEditProjectStore.save(
             context, asset.uri,
@@ -531,7 +536,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 flipHorizontal = flipHorizontal.value,
                 flipVertical = flipVertical.value,
                 exportFormat = exportFormat.value,
-                jpegQuality = jpegQuality.value
+                jpegQuality = jpegQuality.value,
+                overlays = overlays.toList()
             )
         )
     }
@@ -560,7 +566,76 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             image.scaleY = 1f
             image.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value, filterPreset.value, temperature.value, tint.value, hue.value, exposure.value))
             (frame.getChildAt(1) as VignetteOverlayView).intensity = vignette.value
+            while (frame.childCount > 2) frame.removeViewAt(frame.childCount - 1)
+            overlays.forEach { layer ->
+                val label = android.widget.TextView(frame.context).apply {
+                    text = layer.text
+                    textSize = (22f * layer.scale).coerceIn(11f, 66f)
+                    setTextColor(android.graphics.Color.parseColor(layer.color))
+                    typeface = android.graphics.Typeface.create(
+                        if (layer.kind == "sticker") "sans-serif" else "sans-serif-medium",
+                        android.graphics.Typeface.BOLD
+                    )
+                    setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
+                    maxLines = 3
+                }
+                val params = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                )
+                params.leftMargin = (layer.x.coerceIn(0f, 1f) * frame.width).toInt()
+                params.topMargin = (layer.y.coerceIn(0f, 1f) * frame.height).toInt()
+                frame.addView(label, params)
+            }
         }, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
+        Text("Text & sticker layers", color = StudioCyan, fontWeight = FontWeight.Bold)
+        TextField(
+            value = overlayInput.value,
+            onValueChange = { overlayInput.value = it.take(120) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Write text for your photo") }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = overlayInput.value.isNotBlank() && overlays.size < 40,
+                onClick = {
+                    overlays.add(PhotoOverlayLayer(text = overlayInput.value.trim()))
+                    overlayInput.value = ""
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Add text") }
+            Button(
+                enabled = overlays.size < 40,
+                onClick = { overlays.add(PhotoOverlayLayer(text = "✨", kind = "sticker", scale = 1.5f)) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Add ✨") }
+            Button(
+                enabled = overlays.size < 40,
+                onClick = { overlays.add(PhotoOverlayLayer(text = "❤️", kind = "sticker", scale = 1.5f)) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Add ❤️") }
+        }
+        overlays.forEachIndexed { index, layer ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = StudioSurface),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(layer.text, color = Color.White, modifier = Modifier.weight(1f))
+                        Button(onClick = { overlays.removeAt(index) }) { Text("Remove") }
+                    }
+                    Text("Horizontal position", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                    Slider(value = layer.x, onValueChange = { overlays[index] = layer.copy(x = it) })
+                    Text("Vertical position", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                    Slider(value = layer.y, onValueChange = { overlays[index] = layer.copy(y = it) })
+                    Text("Layer size", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                    Slider(value = layer.scale, onValueChange = { overlays[index] = layer.copy(scale = it) }, valueRange = 0.5f..3f)
+                }
+            }
+        }
         Text("Effects", color = Color.White, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Original", "Mono", "Warm", "Cool").forEach { preset ->
@@ -642,7 +717,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList()) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed · check image size, format, and available memory"
             }
@@ -881,7 +956,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList()): Boolean {
     return try {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
@@ -934,6 +1009,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val toned = applyVibrance(shadowAdjusted, vibrance)
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
+    drawPhotoOverlays(android.graphics.Canvas(toned), toned.width, toned.height, overlays)
     var outputUri: Uri? = null
     var outputCommitted = false
     val values = android.content.ContentValues().apply {
@@ -976,6 +1052,36 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     }
 }
 
+
+
+private fun drawPhotoOverlays(
+    canvas: android.graphics.Canvas,
+    width: Int,
+    height: Int,
+    overlays: List<PhotoOverlayLayer>
+) {
+    if (width <= 0 || height <= 0) return
+    overlays.take(40).forEach { layer ->
+        val text = layer.text.take(120)
+        if (text.isBlank()) return@forEach
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = runCatching { android.graphics.Color.parseColor(layer.color) }
+                .getOrDefault(android.graphics.Color.WHITE)
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = (minOf(width, height) * 0.065f * layer.scale.coerceIn(0.5f, 3f))
+                .coerceIn(18f, 240f)
+            typeface = android.graphics.Typeface.create(
+                if (layer.kind == "sticker") "sans-serif" else "sans-serif-medium",
+                android.graphics.Typeface.BOLD
+            )
+            setShadowLayer(textSize * 0.12f, textSize * 0.025f, textSize * 0.04f, android.graphics.Color.BLACK)
+        }
+        val x = layer.x.coerceIn(0f, 1f) * width
+        val baseline = (layer.y.coerceIn(0f, 1f) * height + paint.textSize)
+            .coerceIn(paint.textSize, height.toFloat())
+        canvas.drawText(text, x, baseline, paint)
+    }
+}
 
 @Composable
 private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Unit) {

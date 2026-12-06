@@ -3,12 +3,24 @@ package com.iadigital.studio
 import android.content.Context
 import android.net.Uri
 import org.json.JSONObject
+import org.json.JSONArray
 
 /**
  * Stores non-destructive photo edit parameters locally, keyed by source URI.
  * The original media is never modified.
  */
+internal data class PhotoOverlayLayer(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val text: String,
+    val kind: String = "text",
+    val x: Float = 0.5f,
+    val y: Float = 0.5f,
+    val scale: Float = 1f,
+    val color: String = "#FFFFFFFF"
+)
+
 internal data class PhotoEditProject(
+
     val brightness: Float = 0f,
     val contrast: Float = 1f,
     val saturation: Float = 1f,
@@ -28,7 +40,8 @@ internal data class PhotoEditProject(
     val flipHorizontal: Boolean = false,
     val flipVertical: Boolean = false,
     val exportFormat: String = "JPEG",
-    val jpegQuality: Float = 95f
+    val jpegQuality: Float = 95f,
+    val overlays: List<PhotoOverlayLayer> = emptyList()
 )
 
 internal object PhotoEditProjectStore {
@@ -60,7 +73,21 @@ internal object PhotoEditProjectStore {
                 flipHorizontal = json.optBoolean("flipHorizontal", false),
                 flipVertical = json.optBoolean("flipVertical", false),
                 exportFormat = json.optString("exportFormat", "JPEG"),
-                jpegQuality = json.optDouble("jpegQuality", 95.0).toFloat()
+                jpegQuality = json.optDouble("jpegQuality", 95.0).toFloat(),
+                overlays = json.optJSONArray("overlays")?.let { array ->
+                    (0 until array.length()).mapNotNull { index ->
+                        val item = array.optJSONObject(index) ?: return@mapNotNull null
+                        PhotoOverlayLayer(
+                            id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                            text = item.optString("text").take(120),
+                            kind = item.optString("kind", "text"),
+                            x = item.optDouble("x", 0.5).toFloat(),
+                            y = item.optDouble("y", 0.5).toFloat(),
+                            scale = item.optDouble("scale", 1.0).toFloat(),
+                            color = item.optString("color", "#FFFFFFFF")
+                        )
+                    }
+                }.orEmpty()
             ).sanitized()
         }.getOrDefault(PhotoEditProject())
     }
@@ -95,6 +122,19 @@ internal object PhotoEditProjectStore {
             put("flipVertical", safe.flipVertical)
             put("exportFormat", safe.exportFormat)
             put("jpegQuality", safe.jpegQuality)
+            put("overlays", JSONArray().apply {
+                safe.overlays.forEach { layer ->
+                    put(JSONObject().apply {
+                        put("id", layer.id)
+                        put("text", layer.text)
+                        put("kind", layer.kind)
+                        put("x", layer.x)
+                        put("y", layer.y)
+                        put("scale", layer.scale)
+                        put("color", layer.color)
+                    })
+                }
+            })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
@@ -125,7 +165,18 @@ internal object PhotoEditProjectStore {
             it in setOf("Original", "Mono", "Warm", "Cool", "Vintage", "Fade", "Vivid")
         } ?: "Original",
         exportFormat = if (exportFormat == "PNG") "PNG" else "JPEG",
-        jpegQuality = safe(jpegQuality, 95f, 60f, 100f)
+        jpegQuality = safe(jpegQuality, 95f, 60f, 100f),
+        overlays = overlays.take(40).mapNotNull { layer ->
+            val text = layer.text.trim().take(120)
+            if (text.isEmpty()) null else layer.copy(
+                text = text,
+                kind = if (layer.kind == "sticker") "sticker" else "text",
+                x = safe(layer.x, 0.5f, 0f, 1f),
+                y = safe(layer.y, 0.5f, 0f, 1f),
+                scale = safe(layer.scale, 1f, 0.5f, 3f),
+                color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF"
+            )
+        }
         )
     }
 }
