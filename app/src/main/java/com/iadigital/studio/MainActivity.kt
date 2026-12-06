@@ -1208,6 +1208,7 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
 }
 
 private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long, includeAudio: Boolean): String? {
+    require(startUs >= 0L && endUs > startUs) { "Invalid video trim range" }
     val resolver = context.contentResolver
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".mp4")
@@ -1231,6 +1232,7 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                 muxer = android.media.MediaMuxer(output.fileDescriptor, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
                 val tracks = mutableMapOf<Int, Int>()
                 var hasVideoTrack = false
+                var videoOutputTrack = -1
                 var maxInputSize = 4 * 1024 * 1024
                 var orientationHint = 0
                 for (i in 0 until extractor!!.trackCount) {
@@ -1244,6 +1246,7 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                         }
                         if (mime.startsWith("video/")) {
                             hasVideoTrack = true
+                            videoOutputTrack = tracks.getValue(i)
                             if (format.containsKey(android.media.MediaFormat.KEY_ROTATION)) {
                                 orientationHint = format.getInteger(android.media.MediaFormat.KEY_ROTATION)
                             }
@@ -1251,14 +1254,15 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                     }
                 }
                 require(hasVideoTrack && tracks.isNotEmpty())
-                require(maxInputSize in 1..(64 * 1024 * 1024))
+                require(maxInputSize in 1..(128 * 1024 * 1024)) { "Source sample buffer size is outside the supported range" }
                 if (orientationHint in setOf(0, 90, 180, 270)) muxer!!.setOrientationHint(orientationHint)
                 muxer!!.start()
                 val buffer = java.nio.ByteBuffer.allocate(maxInputSize)
                 val info = android.media.MediaCodec.BufferInfo()
                 extractor!!.seekTo(startUs, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 val syncStartUs = extractor!!.sampleTime.coerceAtLeast(0L)
-                var wrote = false
+                val lastPtsByTrack = mutableMapOf<Int, Long>()
+                var wroteVideo = false
                 while (true) {
                     val track = extractor!!.sampleTrackIndex
                     if (track < 0 || extractor!!.sampleTime >= endUs) break
@@ -1266,15 +1270,25 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                     buffer.clear()
                     val size = extractor!!.readSampleData(buffer, 0)
                     if (size < 0) break
-                    info.set(0, size, (time - syncStartUs).coerceAtLeast(0L), extractor!!.sampleFlags)
-                    muxer!!.writeSampleData(tracks.getValue(track), buffer, info)
-                    wrote = true
+                    require(size <= buffer.capacity()) { "A video sample exceeds its declared input buffer size" }
+                    val outputTrack = tracks[track] ?: error("Unexpected media track")
+                    val outputPts = (time - syncStartUs).coerceAtLeast(0L)
+                    val previousPts = lastPtsByTrack[outputTrack]
+                    require(previousPts == null || outputPts > previousPts) {
+                        "Source contains non-monotonic timestamps; export the source video again."
+                    }
+                    buffer.position(0)
+                    buffer.limit(size)
+                    info.set(0, size, outputPts, extractor!!.sampleFlags)
+                    muxer!!.writeSampleData(outputTrack, buffer, info)
+                    lastPtsByTrack[outputTrack] = outputPts
+                    if (outputTrack == videoOutputTrack) wroteVideo = true
                     if (!extractor!!.advance()) break
                 }
+                require(wroteVideo) { "No video samples were found in the selected trim range" }
                 muxer!!.stop()
                 muxer!!.release()
                 muxer = null
-                require(wrote)
             }
         }
         muxer?.release()
