@@ -786,7 +786,7 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
         }, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
 
-        val minimumGap = duration.value.coerceAtMost(500f)
+        val minimumGap = (duration.value * 0.1f).coerceAtMost(500f).coerceAtLeast(1f)
         Text("Start: ${(start.value / 1000).toInt()} sec", color = Color.White)
         Slider(
             value = start.value.coerceIn(0f, duration.value),
