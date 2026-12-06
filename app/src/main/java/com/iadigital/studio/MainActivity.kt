@@ -878,9 +878,12 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = ready.value && !busy.value && end.value > start.value, onClick = {
             busy.value = true
             status.value = "Exporting…"
+            val exportStartUs = start.value.toLong() * 1000L
+            val exportEndUs = end.value.toLong() * 1000L
+            val exportIncludeAudio = includeAudio.value
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    trimVideo(context, asset.uri, start.value.toLong() * 1000L, end.value.toLong() * 1000L, includeAudio.value)
+                    trimVideo(context, asset.uri, exportStartUs, exportEndUs, exportIncludeAudio)
                 }
                 busy.value = false
                 status.value = result ?: "Export failed"
