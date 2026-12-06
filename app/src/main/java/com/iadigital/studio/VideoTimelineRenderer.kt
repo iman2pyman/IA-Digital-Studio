@@ -2,6 +2,7 @@ package com.iadigital.studio
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -66,17 +67,19 @@ internal object VideoTimelineRenderer {
                 put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/IA Digital Studio")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
-            outputUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            val destinationUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
                 ?: error("Unable to create output video")
-            val output = resolver.openFileDescriptor(outputUri, "w")
+            outputUri = destinationUri
+            val output = resolver.openFileDescriptor(destinationUri, "w")
                 ?: error("Unable to open output video")
             output.use { descriptor ->
-                muxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-                val videoOutputTrack = muxer.addTrack(referenceVideo)
-                val audioOutputTrack = referenceAudio?.let { muxer.addTrack(it) }
+                val activeMuxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                muxer = activeMuxer
+                val videoOutputTrack = activeMuxer.addTrack(referenceVideo)
+                val audioOutputTrack = referenceAudio?.let { activeMuxer.addTrack(it) }
                 val rotation = rotations.first()
-                if (rotation in setOf(0, 90, 180, 270)) muxer.setOrientationHint(rotation)
-                muxer.start()
+                if (rotation in setOf(0, 90, 180, 270)) activeMuxer.setOrientationHint(rotation)
+                activeMuxer.start()
                 muxerStarted = true
 
                 var timelineOffsetUs = 0L
@@ -107,7 +110,7 @@ internal object VideoTimelineRenderer {
                         }
                         require(selected.values.contains(videoOutputTrack)) { "A source video track is missing" }
                         val buffer = ByteBuffer.allocate(maxInputSize)
-                        val info = MediaMuxer.BufferInfo()
+                        val info = MediaCodec.BufferInfo()
                         while (true) {
                             val sourceTrack = extractor.sampleTrackIndex
                             if (sourceTrack < 0) break
@@ -122,7 +125,7 @@ internal object VideoTimelineRenderer {
                                 info.size = size
                                 info.presentationTimeUs = timelineOffsetUs + (sampleTime - startUs)
                                 info.flags = extractor.sampleFlags
-                                muxer.writeSampleData(outputTrack, buffer, info)
+                                activeMuxer.writeSampleData(outputTrack, buffer, info)
                             }
                             extractor.advance()
                         }
@@ -131,26 +134,27 @@ internal object VideoTimelineRenderer {
                     }
                     timelineOffsetUs += endUs - startUs
                 }
-                muxer.stop()
+                activeMuxer.stop()
                 muxerStarted = false
-                muxer.release()
+                activeMuxer.release()
                 muxer = null
             }
             val completed = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-            resolver.update(outputUri, completed, null, null)
-            return Result.success(outputUri)
+            resolver.update(destinationUri, completed, null, null)
+            return Result.success(destinationUri)
         } catch (error: Exception) {
             return Result.failure(error)
         } finally {
             if (muxerStarted) runCatching { muxer?.stop() }
             runCatching { muxer?.release() }
             sources.clear()
-            if (outputUri != null) {
+            val cleanupUri = outputUri
+            if (cleanupUri != null) {
                 val pending = runCatching {
-                    resolver.query(outputUri, arrayOf(MediaStore.Video.Media.IS_PENDING), null, null, null)
+                    resolver.query(cleanupUri, arrayOf(MediaStore.Video.Media.IS_PENDING), null, null, null)
                         ?.use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 } ?: true
                 }.getOrDefault(true)
-                if (pending) runCatching { resolver.delete(outputUri, null, null) }
+                if (pending) runCatching { resolver.delete(cleanupUri, null, null) }
             }
         }
     }
