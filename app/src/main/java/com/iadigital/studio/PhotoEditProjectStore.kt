@@ -53,6 +53,13 @@ internal object PhotoEditProjectStore {
         }.getOrDefault(PhotoEditProject())
     }
 
+    fun remove(context: Context, source: Uri) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_PREFIX + source.toString())
+            .apply()
+    }
+
     fun save(context: Context, source: Uri, project: PhotoEditProject) {
         val safe = project.sanitized()
         val json = JSONObject().apply {
