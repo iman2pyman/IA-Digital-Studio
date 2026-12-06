@@ -11,8 +11,12 @@ internal data class VideoEditProject(
     val includeAudio: Boolean = true
 ) {
     fun sanitized(): VideoEditProject {
-        val safeStart = startFraction.coerceIn(0f, 0.999f)
-        val safeEnd = endFraction.coerceIn(safeStart + 0.001f, 1f)
+        fun finiteOr(value: Float, fallback: Float): Float =
+            if (value.isFinite()) value else fallback
+
+        val safeStart = finiteOr(startFraction, 0f).coerceIn(0f, 0.999f)
+        val requestedEnd = finiteOr(endFraction, 1f)
+        val safeEnd = requestedEnd.coerceIn(safeStart + 0.001f, 1f)
         return VideoEditProject(safeStart, safeEnd, includeAudio)
     }
 }
