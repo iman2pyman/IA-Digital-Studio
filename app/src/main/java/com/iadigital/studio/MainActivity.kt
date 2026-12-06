@@ -557,11 +557,21 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
         0f, 0f, 0f, 1f, 0f
     ))
     sat.postConcat(whiteBalance)
-    val hueMatrix = android.graphics.ColorMatrix().apply {
-        setRotate(0, hue)
-        postConcat(android.graphics.ColorMatrix().apply { setRotate(1, hue) })
-        postConcat(android.graphics.ColorMatrix().apply { setRotate(2, hue) })
-    }
+    val radians = Math.toRadians(hue.toDouble())
+    val cosHue = kotlin.math.cos(radians).toFloat()
+    val sinHue = kotlin.math.sin(radians).toFloat()
+    val hueMatrix = android.graphics.ColorMatrix(floatArrayOf(
+        0.213f + cosHue * 0.787f - sinHue * 0.213f,
+        0.715f - cosHue * 0.715f - sinHue * 0.715f,
+        0.072f - cosHue * 0.072f + sinHue * 0.928f, 0f, 0f,
+        0.213f - cosHue * 0.213f + sinHue * 0.143f,
+        0.715f + cosHue * 0.285f + sinHue * 0.140f,
+        0.072f - cosHue * 0.072f - sinHue * 0.283f, 0f, 0f,
+        0.213f - cosHue * 0.213f - sinHue * 0.787f,
+        0.715f - cosHue * 0.715f + sinHue * 0.715f,
+        0.072f + cosHue * 0.928f + sinHue * 0.072f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f
+    ))
     sat.postConcat(hueMatrix)
     return sat
 }
