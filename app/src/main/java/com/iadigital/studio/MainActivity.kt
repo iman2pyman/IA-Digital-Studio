@@ -490,6 +490,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         mutableStateListOf<PhotoBrushStroke>().apply { addAll(savedProject.brushStrokes) }
     }
     val brushEnabled = remember(asset.uri) { mutableStateOf(false) }
+    val brushEraser = remember(asset.uri) { mutableStateOf(false) }
     val brushColor = remember(asset.uri) { mutableStateOf("#FFFFFFFF") }
     val brushWidth = remember(asset.uri) { mutableStateOf(0.008f) }
     val brushOpacity = remember(asset.uri) { mutableStateOf(1f) }
@@ -581,6 +582,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 enabled = brushEnabled.value,
                 color = applyBrushOpacity(brushColor.value, brushOpacity.value),
                 strokeWidth = brushWidth.value,
+                eraser = brushEraser.value,
                 imageWidth = image.drawable?.intrinsicWidth ?: 0,
                 imageHeight = image.drawable?.intrinsicHeight ?: 0,
                 strokes = brushStrokes.toList(),
@@ -617,6 +619,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = if (brushEnabled.value) StudioViolet else StudioSurface),
                 modifier = Modifier.weight(1f)
             ) { Text(if (brushEnabled.value) "Drawing ON" else "Draw on photo") }
+            Button(
+                onClick = { brushEraser.value = !brushEraser.value },
+                colors = ButtonDefaults.buttonColors(containerColor = if (brushEraser.value) Color(0xFFB05A67) else StudioSurface),
+                modifier = Modifier.weight(1f)
+            ) { Text(if (brushEraser.value) "Eraser ON" else "Eraser") }
             Button(
                 enabled = brushStrokes.isNotEmpty(),
                 onClick = { brushStrokes.removeAt(brushStrokes.lastIndex) },
@@ -1132,6 +1139,7 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var enabled = false
     private var color = "#FFFFFFFF"
     private var strokeWidth = 0.008f
+    private var eraser = false
     private var imageWidth = 0
     private var imageHeight = 0
     private var strokes: List<PhotoBrushStroke> = emptyList()
@@ -1147,6 +1155,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         enabled: Boolean,
         color: String,
         strokeWidth: Float,
+        eraser: Boolean,
         imageWidth: Int,
         imageHeight: Int,
         strokes: List<PhotoBrushStroke>,
@@ -1155,6 +1164,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         this.enabled = enabled
         this.color = color
         this.strokeWidth = strokeWidth
+        this.eraser = eraser
         this.imageWidth = imageWidth
         this.imageHeight = imageHeight
         this.strokes = strokes
@@ -1176,17 +1186,22 @@ private class PhotoBrushView(context: Context) : View(context) {
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
         val rect = imageRect() ?: return
-        val saveCount = canvas.save()
+        val saveCount = canvas.saveLayer(rect, null)
         canvas.clipRect(rect)
         strokes.forEach { drawStroke(canvas, it, rect) }
         if (activePoints.size >= 4) {
-            drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth), rect)
+            drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth, eraser), rect)
         }
         canvas.restoreToCount(saveCount)
     }
 
     private fun drawStroke(canvas: android.graphics.Canvas, stroke: PhotoBrushStroke, rect: android.graphics.RectF) {
         if (stroke.points.size < 4) return
+        paint.xfermode = if (stroke.isEraser) {
+            android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        } else {
+            null
+        }
         paint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }
             .getOrDefault(android.graphics.Color.WHITE)
         paint.strokeWidth = (minOf(rect.width(), rect.height()) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
@@ -1228,7 +1243,7 @@ private class PhotoBrushView(context: Context) : View(context) {
             }
             android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                 if (activePoints.size >= 4 && event.actionMasked == android.view.MotionEvent.ACTION_UP) {
-                    onStrokeFinished(PhotoBrushStroke(activePoints.toList(), color, strokeWidth))
+                    onStrokeFinished(PhotoBrushStroke(activePoints.toList(), color, strokeWidth, eraser))
                 }
                 val hadStroke = activePoints.isNotEmpty()
                 activePoints.clear()
@@ -1253,8 +1268,14 @@ private fun drawPhotoBrushStrokes(
         strokeCap = android.graphics.Paint.Cap.ROUND
         strokeJoin = android.graphics.Paint.Join.ROUND
     }
+    val layerSaveCount = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
     strokes.take(100).forEach { stroke ->
         if (stroke.points.size < 4) return@forEach
+        paint.xfermode = if (stroke.isEraser) {
+            android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        } else {
+            null
+        }
         paint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }
             .getOrDefault(android.graphics.Color.WHITE)
         paint.strokeWidth = (minOf(width, height) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
@@ -1267,6 +1288,8 @@ private fun drawPhotoBrushStrokes(
         }
         canvas.drawPath(path, paint)
     }
+    paint.xfermode = null
+    canvas.restoreToCount(layerSaveCount)
 }
 
 private fun drawPhotoOverlays(
