@@ -1206,12 +1206,15 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".mp4")
         put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-        put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, "Movies/IA Digital Studio")
-        put(android.provider.MediaStore.Video.Media.IS_PENDING, 1)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, "Movies/IA Digital Studio")
+            put(android.provider.MediaStore.Video.Media.IS_PENDING, 1)
+        }
     }
     val target = resolver.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
     var extractor: android.media.MediaExtractor? = null
     var muxer: android.media.MediaMuxer? = null
+    var outputCommitted = false
     try {
         resolver.openFileDescriptor(source, "r").use { input ->
             requireNotNull(input)
@@ -1272,15 +1275,20 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
         muxer = null
         extractor?.release()
         extractor = null
-        values.clear()
-        values.put(android.provider.MediaStore.Video.Media.IS_PENDING, 0)
-        resolver.update(target, values, null, null)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val completed = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Video.Media.IS_PENDING, 0)
+            }
+            resolver.update(target, completed, null, null)
+        }
+        outputCommitted = true
         return "Saved in Movies/IA Digital Studio"
     } catch (_: Exception) {
         runCatching { muxer?.stop() }
         runCatching { muxer?.release() }
         runCatching { extractor?.release() }
-        resolver.delete(target, null, null)
         return null
+    } finally {
+        if (!outputCommitted) runCatching { resolver.delete(target, null, null) }
     }
 }
