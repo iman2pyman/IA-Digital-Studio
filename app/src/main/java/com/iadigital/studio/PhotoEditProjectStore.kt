@@ -22,7 +22,8 @@ internal data class PhotoOverlayLayer(
 internal data class PhotoBrushStroke(
     val points: List<Float>,
     val color: String = "#FFFFFFFF",
-    val width: Float = 0.008f
+    val width: Float = 0.008f,
+    val isEraser: Boolean = false
 )
 
 internal data class PhotoEditProject(
@@ -91,7 +92,8 @@ internal object PhotoEditProjectStore {
                         if (points.size < 4 || points.size % 2 != 0) null else PhotoBrushStroke(
                             points = points,
                             color = item.optString("color", "#FFFFFFFF"),
-                            width = item.optDouble("width", 0.008).toFloat()
+                            width = item.optDouble("width", 0.008).toFloat(),
+                            isEraser = item.optBoolean("isEraser", false)
                         )
                     }
                 }.orEmpty(),
@@ -149,6 +151,7 @@ internal object PhotoEditProjectStore {
                         put("points", JSONArray(stroke.points))
                         put("color", stroke.color)
                         put("width", stroke.width)
+                        put("isEraser", stroke.isEraser)
                     })
                 }
             })
