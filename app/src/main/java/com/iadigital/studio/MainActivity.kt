@@ -127,12 +127,15 @@ private fun StudioApp() {
 
     if (screen.value == "editor" && editingAsset.value != null) {
         PhotoEditorScreen(asset = editingAsset.value!!, onBack = { screen.value = "workspace" })
+    } else if (screen.value == "videoEditor" && editingAsset.value != null) {
+        VideoEditorScreen(asset = editingAsset.value!!, onBack = { screen.value = "workspace" })
     } else if (screen.value == "workspace") {
         WorkspaceScreen(
             assets = assets,
             message = message.value,
             onBack = { screen.value = "home" },
             onEditPhoto = { asset -> editingAsset.value = asset; screen.value = "editor" },
+            onEditVideo = { asset -> editingAsset.value = asset; screen.value = "videoEditor" },
             onAddPhotos = {
                 imagePicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -312,6 +315,7 @@ private fun WorkspaceScreen(
     message: String,
     onBack: () -> Unit,
     onEditPhoto: (MediaAsset) -> Unit,
+    onEditVideo: (MediaAsset) -> Unit,
     onAddPhotos: () -> Unit,
     onAddVideos: () -> Unit
 ) {
@@ -356,7 +360,7 @@ private fun WorkspaceScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(assets, key = { it.uri.toString() }) { asset ->
-                    MediaCard(asset, onClick = { if (!asset.isVideo) onEditPhoto(asset) })
+                    MediaCard(asset, onClick = { if (asset.isVideo) onEditVideo(asset) else onEditPhoto(asset) })
                 }
             }
         }
@@ -513,5 +517,129 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         if (rotated !== source) rotated.recycle()
         output.recycle()
         source.recycle()
+    }
+}
+
+@Composable
+private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val duration = remember { mutableStateOf(1f) }
+    val start = remember { mutableStateOf(0f) }
+    val end = remember { mutableStateOf(1f) }
+    val ready = remember { mutableStateOf(false) }
+    val busy = remember { mutableStateOf(false) }
+    val status = remember { mutableStateOf("Loading video…") }
+    val player = remember { mutableStateOf<android.widget.VideoView?>(null) }
+    Column(Modifier.fillMaxSize().background(StudioBackground).padding(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
+            Text("Video Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        AndroidView(factory = { ctx ->
+            android.widget.VideoView(ctx).apply {
+                setVideoURI(asset.uri)
+                setOnPreparedListener {
+                    duration.value = it.duration.coerceAtLeast(1).toFloat()
+                    end.value = duration.value
+                    ready.value = true
+                    status.value = "Preview ready"
+                    start()
+                }
+                setOnErrorListener { _, _, _ -> status.value = "Cannot preview this video"; true }
+                player.value = this
+            }
+        }, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
+        Text("Start: \${(start.value / 1000).toInt()} sec", color = Color.White)
+        Slider(value = start.value, onValueChange = { start.value = it.coerceAtMost(end.value - 500f) }, valueRange = 0f..duration.value)
+        Text("End: \${(end.value / 1000).toInt()} sec", color = Color.White)
+        Slider(value = end.value, onValueChange = { end.value = it.coerceAtLeast(start.value + 500f) }, valueRange = 1f..duration.value)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { player.value?.seekTo(start.value.toInt()); player.value?.start() }, modifier = Modifier.weight(1f)) { Text("Preview") }
+            Button(onClick = { start.value = 0f; end.value = duration.value }, modifier = Modifier.weight(1f)) { Text("Reset") }
+        }
+        Button(enabled = ready.value && !busy.value && end.value > start.value, onClick = {
+            busy.value = true
+            status.value = "Exporting…"
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    trimVideo(context, asset.uri, start.value.toLong() * 1000L, end.value.toLong() * 1000L)
+                }
+                busy.value = false
+                status.value = result ?: "Export failed"
+            }
+        }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)) {
+            Text(if (busy.value) "Exporting…" else "Export trimmed video")
+        }
+        Text(status.value, color = StudioCyan, fontSize = 12.sp)
+    }
+}
+
+private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long): String? {
+    val resolver = context.contentResolver
+    val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".mp4")
+        put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, "Movies/IA Digital Studio")
+        put(android.provider.MediaStore.Video.Media.IS_PENDING, 1)
+    }
+    val target = resolver.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+    var extractor: android.media.MediaExtractor? = null
+    var muxer: android.media.MediaMuxer? = null
+    try {
+        resolver.openFileDescriptor(source, "r").use { input ->
+            requireNotNull(input)
+            extractor = android.media.MediaExtractor()
+            extractor!!.setDataSource(input.fileDescriptor)
+            resolver.openFileDescriptor(target, "w").use { output ->
+                requireNotNull(output)
+                muxer = android.media.MediaMuxer(output.fileDescriptor, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                val tracks = mutableMapOf<Int, Int>()
+                for (i in 0 until extractor!!.trackCount) {
+                    val format = extractor!!.getTrackFormat(i)
+                    val mime = format.getString(android.media.MediaFormat.KEY_MIME) ?: continue
+                    if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+                        extractor!!.selectTrack(i)
+                        tracks[i] = muxer!!.addTrack(format)
+                    }
+                }
+                require(tracks.isNotEmpty())
+                muxer!!.start()
+                val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
+                val info = android.media.MediaCodec.BufferInfo()
+                extractor!!.seekTo(startUs, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                var wrote = false
+                while (true) {
+                    val track = extractor!!.sampleTrackIndex
+                    if (track < 0 || extractor!!.sampleTime >= endUs) break
+                    val time = extractor!!.sampleTime
+                    if (time >= startUs) {
+                        buffer.clear()
+                        val size = extractor!!.readSampleData(buffer, 0)
+                        if (size < 0) break
+                        info.set(0, size, time - startUs, extractor!!.sampleFlags)
+                        muxer!!.writeSampleData(tracks.getValue(track), buffer, info)
+                        wrote = true
+                    }
+                    if (!extractor!!.advance()) break
+                }
+                muxer!!.stop()
+                require(wrote)
+            }
+        }
+        muxer?.release()
+        muxer = null
+        extractor?.release()
+        extractor = null
+        values.clear()
+        values.put(android.provider.MediaStore.Video.Media.IS_PENDING, 0)
+        resolver.update(target, values, null, null)
+        return "Saved in Movies/IA Digital Studio"
+    } catch (_: Exception) {
+        runCatching { muxer?.stop() }
+        runCatching { muxer?.release() }
+        runCatching { extractor?.release() }
+        resolver.delete(target, null, null)
+        return null
     }
 }
