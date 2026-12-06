@@ -62,7 +62,10 @@ internal object VideoTimelineRenderer {
                 }
             }
 
-            val maxInputSize = sources.maxOf { it.maxInputSize }.coerceIn(256 * 1024, 64 * 1024 * 1024)
+            val maxInputSize = sources.maxOf { it.maxInputSize }.coerceAtLeast(256 * 1024)
+            require(maxInputSize <= 128 * 1024 * 1024) {
+                "A source reports an unusually large media sample buffer; export the clip with standard settings first."
+            }
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, "IA_Studio_Timeline_${System.currentTimeMillis()}.mp4")
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -139,7 +142,9 @@ internal object VideoTimelineRenderer {
                                 buffer.clear()
                                 val size = extractor.readSampleData(buffer, 0)
                                 if (size < 0) break
-                                require(size <= buffer.capacity()) { "A source sample exceeds the safe buffer size" }
+                                require(size <= buffer.capacity()) { "A source sample exceeds its declared input buffer size" }
+                                buffer.position(0)
+                                buffer.limit(size)
                                 val outputTimeUs = timelineOffsetUs + (sampleTime - effectiveStartUs)
                                 val previousTimeUs = lastPresentationTimeUs[outputTrack]
                                 require(previousTimeUs == null || outputTimeUs > previousTimeUs) {
