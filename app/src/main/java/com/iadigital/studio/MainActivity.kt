@@ -580,6 +580,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 enabled = brushEnabled.value,
                 color = brushColor.value,
                 strokeWidth = brushWidth.value,
+                imageWidth = image.drawable?.intrinsicWidth ?: 0,
+                imageHeight = image.drawable?.intrinsicHeight ?: 0,
                 strokes = brushStrokes.toList(),
                 onStrokeFinished = { stroke ->
                     if (brushStrokes.size < 100) brushStrokes.add(stroke)
@@ -1111,6 +1113,8 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var enabled = false
     private var color = "#FFFFFFFF"
     private var strokeWidth = 0.008f
+    private var imageWidth = 0
+    private var imageHeight = 0
     private var strokes: List<PhotoBrushStroke> = emptyList()
     private var onStrokeFinished: (PhotoBrushStroke) -> Unit = {}
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -1124,72 +1128,97 @@ private class PhotoBrushView(context: Context) : View(context) {
         enabled: Boolean,
         color: String,
         strokeWidth: Float,
+        imageWidth: Int,
+        imageHeight: Int,
         strokes: List<PhotoBrushStroke>,
         onStrokeFinished: (PhotoBrushStroke) -> Unit
     ) {
         this.enabled = enabled
         this.color = color
         this.strokeWidth = strokeWidth
+        this.imageWidth = imageWidth
+        this.imageHeight = imageHeight
         this.strokes = strokes
         this.onStrokeFinished = onStrokeFinished
         isClickable = enabled
         invalidate()
     }
 
-    override fun onDraw(canvas: android.graphics.Canvas) {
-        super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
-        strokes.forEach { drawStroke(canvas, it) }
-        if (activePoints.size >= 4) {
-            drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth))
-        }
+    private fun imageRect(): android.graphics.RectF? {
+        if (width <= 0 || height <= 0 || imageWidth <= 0 || imageHeight <= 0) return null
+        val scale = minOf(width.toFloat() / imageWidth, height.toFloat() / imageHeight)
+        val displayedWidth = imageWidth * scale
+        val displayedHeight = imageHeight * scale
+        val left = (width - displayedWidth) / 2f
+        val top = (height - displayedHeight) / 2f
+        return android.graphics.RectF(left, top, left + displayedWidth, top + displayedHeight)
     }
 
-    private fun drawStroke(canvas: android.graphics.Canvas, stroke: PhotoBrushStroke) {
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        val rect = imageRect() ?: return
+        val saveCount = canvas.save()
+        canvas.clipRect(rect)
+        strokes.forEach { drawStroke(canvas, it, rect) }
+        if (activePoints.size >= 4) {
+            drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth), rect)
+        }
+        canvas.restoreToCount(saveCount)
+    }
+
+    private fun drawStroke(canvas: android.graphics.Canvas, stroke: PhotoBrushStroke, rect: android.graphics.RectF) {
         if (stroke.points.size < 4) return
         paint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }
             .getOrDefault(android.graphics.Color.WHITE)
-        paint.strokeWidth = (minOf(width, height) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+        paint.strokeWidth = (minOf(rect.width(), rect.height()) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
         val path = android.graphics.Path()
-        path.moveTo(stroke.points[0] * width, stroke.points[1] * height)
+        path.moveTo(rect.left + stroke.points[0] * rect.width(), rect.top + stroke.points[1] * rect.height())
         var index = 2
         while (index + 1 < stroke.points.size) {
-            path.lineTo(stroke.points[index] * width, stroke.points[index + 1] * height)
+            path.lineTo(
+                rect.left + stroke.points[index] * rect.width(),
+                rect.top + stroke.points[index + 1] * rect.height()
+            )
             index += 2
         }
         canvas.drawPath(path, paint)
     }
 
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (!enabled || width <= 0 || height <= 0) return false
+        if (!enabled) return false
+        val rect = imageRect() ?: return false
+        fun normalizedX(x: Float) = ((x - rect.left) / rect.width()).coerceIn(0f, 1f)
+        fun normalizedY(y: Float) = ((y - rect.top) / rect.height()).coerceIn(0f, 1f)
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
+                if (!rect.contains(event.x, event.y)) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
                 activePoints.clear()
-                activePoints.add((event.x / width).coerceIn(0f, 1f))
-                activePoints.add((event.y / height).coerceIn(0f, 1f))
+                activePoints.add(normalizedX(event.x))
+                activePoints.add(normalizedY(event.y))
                 invalidate()
                 return true
             }
             android.view.MotionEvent.ACTION_MOVE -> {
-                if (activePoints.size < 2000) {
-                    activePoints.add((event.x / width).coerceIn(0f, 1f))
-                    activePoints.add((event.y / height).coerceIn(0f, 1f))
+                if (activePoints.isNotEmpty() && activePoints.size < 2000) {
+                    activePoints.add(normalizedX(event.x))
+                    activePoints.add(normalizedY(event.y))
                 }
                 invalidate()
-                return true
+                return activePoints.isNotEmpty()
             }
             android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                 if (activePoints.size >= 4 && event.actionMasked == android.view.MotionEvent.ACTION_UP) {
                     onStrokeFinished(PhotoBrushStroke(activePoints.toList(), color, strokeWidth))
                 }
+                val hadStroke = activePoints.isNotEmpty()
                 activePoints.clear()
                 parent?.requestDisallowInterceptTouchEvent(false)
                 invalidate()
-                return true
+                return hadStroke
             }
         }
-        return true
+        return activePoints.isNotEmpty()
     }
 }
 
