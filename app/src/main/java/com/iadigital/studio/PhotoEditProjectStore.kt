@@ -18,6 +18,7 @@ internal data class PhotoEditProject(
     val vignette: Float = 0f,
     val shadows: Float = 0f,
     val highlights: Float = 0f,
+    val vibrance: Float = 0f,
     val rotation: Float = 0f,
     val cropRatio: Float = 0f,
     val filterPreset: String = "Original",
@@ -46,6 +47,7 @@ internal object PhotoEditProjectStore {
                 vignette = json.optDouble("vignette", 0.0).toFloat(),
                 shadows = json.optDouble("shadows", 0.0).toFloat(),
                 highlights = json.optDouble("highlights", 0.0).toFloat(),
+                vibrance = json.optDouble("vibrance", 0.0).toFloat(),
                 rotation = json.optDouble("rotation", 0.0).toFloat(),
                 cropRatio = json.optDouble("cropRatio", 0.0).toFloat(),
                 filterPreset = json.optString("filterPreset", "Original"),
@@ -76,6 +78,7 @@ internal object PhotoEditProjectStore {
             put("vignette", safe.vignette)
             put("shadows", safe.shadows)
             put("highlights", safe.highlights)
+            put("vibrance", safe.vibrance)
             put("rotation", safe.rotation)
             put("cropRatio", safe.cropRatio)
             put("filterPreset", safe.filterPreset)
@@ -100,6 +103,7 @@ internal object PhotoEditProjectStore {
         vignette = vignette.coerceIn(0f, 1f),
         shadows = shadows.coerceIn(-100f, 100f),
         highlights = highlights.coerceIn(-100f, 100f),
+        vibrance = vibrance.coerceIn(-100f, 100f),
         rotation = rotation.coerceIn(-360f, 360f),
         cropRatio = cropRatio.coerceIn(0f, 4f),
         filterPreset = filterPreset.takeIf {
