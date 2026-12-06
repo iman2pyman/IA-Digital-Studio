@@ -129,7 +129,10 @@ internal object VideoTimelineRenderer {
                             }
                         }
                         require(selected.values.contains(videoOutputTrack)) { "A source video track is missing" }
-                        extractor.seekTo(effectiveStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                        // Start at the requested point so the extractor can expose audio
+                        // samples before the next video keyframe; track gates below keep
+                        // video keyframe-safe and audio aligned to the requested in-point.
+                        extractor.seekTo(requestedStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                         val buffer = ByteBuffer.allocate(maxInputSize)
                         val info = MediaCodec.BufferInfo()
                         while (true) {
@@ -147,7 +150,7 @@ internal object VideoTimelineRenderer {
                                 require(size <= buffer.capacity()) { "A source sample exceeds its declared input buffer size" }
                                 buffer.position(0)
                                 buffer.limit(size)
-                                val outputTimeUs = timelineOffsetUs + (sampleTime - effectiveStartUs)
+                                val outputTimeUs = timelineOffsetUs + (sampleTime - requestedStartUs)
                                 val previousTimeUs = lastPresentationTimeUs[outputTrack]
                                 require(previousTimeUs == null || outputTimeUs > previousTimeUs) {
                                     "A source track contains non-monotonic timestamps; choose a different clip or export it again."
@@ -162,7 +165,7 @@ internal object VideoTimelineRenderer {
                     } finally {
                         extractor.release()
                     }
-                    timelineOffsetUs += endUs - effectiveStartUs
+                    timelineOffsetUs += endUs - requestedStartUs
                 }
                 require(writtenVideoSamples > 0L) { "No video samples were written to the timeline output" }
                 activeMuxer.stop()
