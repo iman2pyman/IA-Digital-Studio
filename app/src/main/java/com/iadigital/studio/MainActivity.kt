@@ -949,7 +949,7 @@ private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Uni
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)
         ) { Text(if (rendering.value) "Rendering timeline…" else "Render combined MP4") }
-        Text("Stream-copy rendering requires matching video and audio formats. No re-encoding is performed.", color = Color(0xFFAAA9BD), fontSize = 12.sp)
+        Text("Stream-copy requires matching source formats. Trim points align to keyframes; source resolution and FPS are preserved. Canvas/FPS selections are project settings only.", color = Color(0xFFAAA9BD), fontSize = 12.sp)
         Text(status.value, color = StudioCyan, fontSize = 12.sp)
     }
 }
