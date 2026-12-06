@@ -490,7 +490,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Slider(value = saturation.value, onValueChange = { saturation.value = it }, valueRange = 0f..2f)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { rotation.value = (rotation.value + 90f) % 360f }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
-            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; rotation.value = 0f; cropRatio.value = 0f }, modifier = Modifier.weight(1f)) { Text("Reset") }
+            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; rotation.value = 0f; cropRatio.value = 0f; filterPreset.value = "Original" }, modifier = Modifier.weight(1f)) { Text("Reset") }
         }
         Button(enabled = !saving.value, onClick = {
             saving.value = true
