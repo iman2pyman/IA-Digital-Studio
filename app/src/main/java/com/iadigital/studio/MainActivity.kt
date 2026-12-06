@@ -889,6 +889,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         } ?: return false
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
         val pixelCount = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+        if (pixelCount > Long.MAX_VALUE / 14L) return false
         val runtime = Runtime.getRuntime()
         val usedHeap = runtime.totalMemory() - runtime.freeMemory()
         val availableHeap = (runtime.maxMemory() - usedHeap).coerceAtLeast(0L)
