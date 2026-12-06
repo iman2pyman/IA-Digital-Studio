@@ -1318,7 +1318,7 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                     }
                     buffer.position(0)
                     buffer.limit(size)
-                    info.set(0, size, outputPts, extractor!!.sampleFlags)
+                    info.set(0, size, outputPts, extractorSampleToCodecFlags(extractor!!.sampleFlags))
                     muxer!!.writeSampleData(outputTrack, buffer, info)
                     lastPtsByTrack[outputTrack] = outputPts
                     if (outputTrack == videoOutputTrack) wroteVideo = true
@@ -1350,4 +1350,24 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
     } finally {
         if (!outputCommitted) runCatching { resolver.delete(target, null, null) }
     }
+}
+
+
+/**
+ * MediaExtractor and MediaCodec use different flag contracts.
+ * Translate only flags that MediaMuxer can safely write; encrypted samples
+ * require decryption and therefore cannot be copied by this stream-copy path.
+ */
+private fun extractorSampleToCodecFlags(sampleFlags: Int): Int {
+    check(sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0) {
+        "Encrypted media samples cannot be copied without decryption."
+    }
+    var codecFlags = 0
+    if (sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+        codecFlags = codecFlags or android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+    }
+    if (sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME != 0) {
+        codecFlags = codecFlags or android.media.MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+    }
+    return codecFlags
 }
