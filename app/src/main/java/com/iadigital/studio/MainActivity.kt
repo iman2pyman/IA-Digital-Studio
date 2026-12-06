@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -452,16 +454,18 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val rotation = remember { mutableStateOf(0f) }
     val cropRatio = remember { mutableStateOf(0f) }
     val filterPreset = remember { mutableStateOf("Original") }
+    val flipHorizontal = remember { mutableStateOf(false) }
+    val flipVertical = remember { mutableStateOf(false) }
     val status = remember { mutableStateOf("Original image remains unchanged.") }
     val saving = remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(StudioBackground).padding(18.dp)) {
+    Column(Modifier.fillMaxSize().background(StudioBackground).verticalScroll(rememberScrollState()).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
             Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         AndroidView(factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageURI(asset.uri) } },
-            update = { view -> view.setImageURI(asset.uri); view.rotation = rotation.value; view.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value, filterPreset.value)) },
-            modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
+            update = { view -> view.setImageURI(asset.uri); view.rotation = rotation.value; view.scaleX = if (flipHorizontal.value) -1f else 1f; view.scaleY = if (flipVertical.value) -1f else 1f; view.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value, filterPreset.value)) },
+            modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
         Text("Effects", color = Color.White, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf("Original", "Mono", "Warm", "Cool").forEach { preset ->
@@ -473,6 +477,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 Button(onClick = { filterPreset.value = preset }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp)) { Text(preset, fontSize = 10.sp) }
             }
             Spacer(Modifier.weight(1f))
+        }
+        Text("Transform", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { flipHorizontal.value = !flipHorizontal.value }, modifier = Modifier.weight(1f)) { Text("Flip H") }
+            Button(onClick = { flipVertical.value = !flipVertical.value }, modifier = Modifier.weight(1f)) { Text("Flip V") }
         }
         Text("Crop ratio", color = Color.White, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -490,12 +499,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Slider(value = saturation.value, onValueChange = { saturation.value = it }, valueRange = 0f..2f)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { rotation.value = (rotation.value + 90f) % 360f }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
-            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; rotation.value = 0f; cropRatio.value = 0f; filterPreset.value = "Original" }, modifier = Modifier.weight(1f)) { Text("Reset") }
+            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; rotation.value = 0f; cropRatio.value = 0f; filterPreset.value = "Original"; flipHorizontal.value = false; flipVertical.value = false }, modifier = Modifier.weight(1f)) { Text("Reset") }
         }
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, filterPreset.value) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, filterPreset.value, flipHorizontal.value, flipVertical.value) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed"
             }
@@ -524,11 +533,11 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean): Boolean {
     val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
     var rotated: android.graphics.Bitmap = source
     if (rotation % 360f != 0f) {
-        val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
+        val matrix = android.graphics.Matrix().apply { postRotate(rotation); postScale(if (flipHorizontal) -1f else 1f, if (flipVertical) -1f else 1f) }
         rotated = android.graphics.Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
     }
     var cropped: android.graphics.Bitmap = rotated
