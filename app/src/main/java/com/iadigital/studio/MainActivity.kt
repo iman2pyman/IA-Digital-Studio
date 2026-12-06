@@ -954,7 +954,6 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         if (!source.isRecycled) source.recycle()
         if (!output.isRecycled) output.recycle()
         if (toned !== output && !toned.isRecycled) toned.recycle()
-        source.recycle()
     }
 }
 
@@ -1272,6 +1271,11 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long,
                     if (size < 0) break
                     require(size <= buffer.capacity()) { "A video sample exceeds its declared input buffer size" }
                     val outputTrack = tracks[track] ?: error("Unexpected media track")
+                    // Keep the preceding sync video samples needed for decoding, but never leak audio before the requested in-point.
+                    if (outputTrack != videoOutputTrack && time < startUs) {
+                        if (!extractor!!.advance()) break
+                        continue
+                    }
                     val outputPts = (time - syncStartUs).coerceAtLeast(0L)
                     val previousPts = lastPtsByTrack[outputTrack]
                     require(previousPts == null || outputPts > previousPts) {
