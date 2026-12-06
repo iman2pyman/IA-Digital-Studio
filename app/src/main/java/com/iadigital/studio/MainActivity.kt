@@ -619,10 +619,62 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 }
                 val params = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.CENTER
                 )
-                params.leftMargin = (layer.x.coerceIn(0f, 1f) * frame.width).toInt()
-                params.topMargin = (layer.y.coerceIn(0f, 1f) * frame.height).toInt()
+                label.translationX = (layer.x.coerceIn(0f, 1f) - 0.5f) * frame.width
+                label.translationY = (layer.y.coerceIn(0f, 1f) - 0.5f) * frame.height
+                var dragStartRawX = 0f
+                var dragStartRawY = 0f
+                var dragStartLayerX = layer.x
+                var dragStartLayerY = layer.y
+                var draggedLayerX = layer.x
+                var draggedLayerY = layer.y
+                label.setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            selectedOverlayId.value = layer.id
+                            dragStartRawX = event.rawX
+                            dragStartRawY = event.rawY
+                            dragStartLayerX = layer.x
+                            dragStartLayerY = layer.y
+                            draggedLayerX = layer.x
+                            draggedLayerY = layer.y
+                            frame.parent?.requestDisallowInterceptTouchEvent(true)
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_MOVE -> {
+                            if (frame.width > 0 && frame.height > 0) {
+                                draggedLayerX = (dragStartLayerX +
+                                    (event.rawX - dragStartRawX) / frame.width).coerceIn(0f, 1f)
+                                draggedLayerY = (dragStartLayerY +
+                                    (event.rawY - dragStartRawY) / frame.height).coerceIn(0f, 1f)
+                                view.translationX = (draggedLayerX - 0.5f) * frame.width
+                                view.translationY = (draggedLayerY - 0.5f) * frame.height
+                            }
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_UP -> {
+                            val currentIndex = overlays.indexOfFirst { it.id == layer.id }
+                            if (currentIndex >= 0) {
+                                overlays[currentIndex] = overlays[currentIndex].copy(
+                                    x = draggedLayerX,
+                                    y = draggedLayerY
+                                )
+                            }
+                            frame.parent?.requestDisallowInterceptTouchEvent(false)
+                            view.performClick()
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_CANCEL -> {
+                            view.translationX = (dragStartLayerX - 0.5f) * frame.width
+                            view.translationY = (dragStartLayerY - 0.5f) * frame.height
+                            frame.parent?.requestDisallowInterceptTouchEvent(false)
+                            true
+                        }
+                        else -> false
+                    }
+                }
                 frame.addView(label, params)
             }
         }, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
@@ -1504,8 +1556,10 @@ private fun drawPhotoOverlays(
             setShadowLayer(textSize * 0.12f, textSize * 0.025f, textSize * 0.04f, android.graphics.Color.BLACK)
         }
         val x = layer.x.coerceIn(0f, 1f) * width
-        val baseline = (layer.y.coerceIn(0f, 1f) * height + paint.textSize)
-            .coerceIn(paint.textSize, height.toFloat())
+        val metrics = paint.fontMetrics
+        val baseline = (layer.y.coerceIn(0f, 1f) * height -
+            (metrics.ascent + metrics.descent) / 2f)
+            .coerceIn(-metrics.ascent, height.toFloat() - metrics.descent)
         canvas.drawText(text, x, baseline, paint)
     }
 }
