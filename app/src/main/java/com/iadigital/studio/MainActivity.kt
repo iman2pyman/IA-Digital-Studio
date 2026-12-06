@@ -576,9 +576,9 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 player.value = this
             }
         }, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
-        Text("Start: \${(start.value / 1000).toInt()} sec", color = Color.White)
+        Text("Start: ${(start.value / 1000).toInt()} sec", color = Color.White)
         Slider(value = start.value, onValueChange = { start.value = it.coerceAtMost(end.value - 500f) }, valueRange = 0f..duration.value)
-        Text("End: \${(end.value / 1000).toInt()} sec", color = Color.White)
+        Text("End: ${(end.value / 1000).toInt()} sec", color = Color.White)
         Slider(value = end.value, onValueChange = { end.value = it.coerceAtLeast(start.value + 500f) }, valueRange = 1f..duration.value)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { player.value?.seekTo(start.value.toInt()); player.value?.start() }, modifier = Modifier.weight(1f)) { Text("Preview") }
