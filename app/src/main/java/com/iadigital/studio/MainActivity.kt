@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Photo
@@ -140,6 +141,7 @@ private fun StudioApp() {
             onBack = { screen.value = "home" },
             onEditPhoto = { asset -> editingAsset.value = asset; screen.value = "editor" },
             onEditVideo = { asset -> editingAsset.value = asset; screen.value = "videoEditor" },
+            onRemoveAsset = { asset -> assets.removeAll { it.uri == asset.uri }; MediaSessionStore.save(context, assets); message.value = "Media removed from this session." },
             onAddPhotos = {
                 imagePicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -322,6 +324,7 @@ private fun WorkspaceScreen(
     onBack: () -> Unit,
     onEditPhoto: (MediaAsset) -> Unit,
     onEditVideo: (MediaAsset) -> Unit,
+    onRemoveAsset: (MediaAsset) -> Unit,
     onAddPhotos: () -> Unit,
     onAddVideos: () -> Unit
 ) {
@@ -366,7 +369,7 @@ private fun WorkspaceScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(assets, key = { it.uri.toString() }) { asset ->
-                    MediaCard(asset, onClick = { if (asset.isVideo) onEditVideo(asset) else onEditPhoto(asset) })
+                    MediaCard(asset, onClick = { if (asset.isVideo) onEditVideo(asset) else onEditPhoto(asset) }, onRemove = { onRemoveAsset(asset) })
                 }
             }
         }
@@ -374,7 +377,7 @@ private fun WorkspaceScreen(
 }
 
 @Composable
-private fun MediaCard(asset: MediaAsset, onClick: () -> Unit) {
+private fun MediaCard(asset: MediaAsset, onClick: () -> Unit, onRemove: () -> Unit) {
     Card(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
@@ -407,13 +410,22 @@ private fun MediaCard(asset: MediaAsset, onClick: () -> Unit) {
                         .aspectRatio(1.15f)
                 )
             }
-            Text(
-                text = asset.name,
-                color = Color.White,
-                fontSize = 12.sp,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = asset.name,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).padding(vertical = 7.dp)
+                )
+                IconButton(onClick = onRemove, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Remove from session",
+                        tint = Color(0xFFAAA9BD), modifier = Modifier.size(18.dp))
+                }
+            }
         }
     }
 }
