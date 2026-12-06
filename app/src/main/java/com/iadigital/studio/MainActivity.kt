@@ -767,7 +767,46 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             fontSize = 11.sp
         )
         Text("Unified layers · ${overlays.size + photoShapes.size + brushStrokes.size}", color = StudioCyan, fontWeight = FontWeight.Bold)
-        Text("Select any layer to manage its order or remove it. Changes are saved automatically.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+        TextField(
+            value = overlayInput.value,
+            onValueChange = { overlayInput.value = it.take(120) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Write text for your photo") }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = overlayInput.value.isNotBlank() && overlays.size < 40,
+                onClick = {
+                    val layer = PhotoOverlayLayer(text = overlayInput.value.trim())
+                    overlays.add(layer)
+                    selectedOverlayId.value = layer.id
+                    selectedLayerKey.value = "overlay:${layer.id}"
+                    overlayInput.value = ""
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Add text") }
+            Button(
+                enabled = overlays.size < 40,
+                onClick = {
+                    val layer = PhotoOverlayLayer(text = "✨", kind = "sticker", scale = 1.5f)
+                    overlays.add(layer)
+                    selectedOverlayId.value = layer.id
+                    selectedLayerKey.value = "overlay:${layer.id}"
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Add ✨") }
+            Button(
+                enabled = overlays.size < 40,
+                onClick = {
+                    val layer = PhotoOverlayLayer(text = "❤️", kind = "sticker", scale = 1.5f)
+                    overlays.add(layer)
+                    selectedOverlayId.value = layer.id
+                    selectedLayerKey.value = "overlay:${layer.id}"
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Add ❤️") }
+        }
         overlays.forEachIndexed { index, layer ->
             val key = "overlay:${layer.id}"
             val selected = selectedLayerKey.value == key
