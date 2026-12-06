@@ -142,7 +142,13 @@ private fun StudioApp() {
             onBack = { screen.value = "home" },
             onEditPhoto = { asset -> editingAsset.value = asset; screen.value = "editor" },
             onEditVideo = { asset -> editingAsset.value = asset; screen.value = "videoEditor" },
-            onRemoveAsset = { asset -> assets.removeAll { it.uri == asset.uri }; MediaSessionStore.save(context, assets); message.value = "Media removed from this session." },
+            onRemoveAsset = { asset ->
+                assets.removeAll { it.uri == asset.uri }
+                PhotoEditProjectStore.remove(context, asset.uri)
+                VideoEditProjectStore.remove(context, asset.uri)
+                MediaSessionStore.save(context, assets)
+                message.value = "Media and its edit settings removed from this session."
+            },
             onAddPhotos = {
                 imagePicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -735,13 +741,29 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
 private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val duration = remember { mutableStateOf(1f) }
-    val start = remember { mutableStateOf(0f) }
-    val end = remember { mutableStateOf(1f) }
-    val ready = remember { mutableStateOf(false) }
-    val busy = remember { mutableStateOf(false) }
-    val status = remember { mutableStateOf("Loading video…") }
-    val player = remember { mutableStateOf<android.widget.VideoView?>(null) }
+    val savedProject = remember(asset.uri) { VideoEditProjectStore.load(context, asset.uri) }
+    val duration = remember(asset.uri) { mutableStateOf(1f) }
+    val start = remember(asset.uri) { mutableStateOf(0f) }
+    val end = remember(asset.uri) { mutableStateOf(1f) }
+    val ready = remember(asset.uri) { mutableStateOf(false) }
+    val busy = remember(asset.uri) { mutableStateOf(false) }
+    val status = remember(asset.uri) { mutableStateOf("Loading video…") }
+    val player = remember(asset.uri) { mutableStateOf<android.widget.VideoView?>(null) }
+
+    LaunchedEffect(asset.uri, ready.value, duration.value, start.value, end.value) {
+        if (ready.value) {
+            val total = duration.value.coerceAtLeast(1f)
+            VideoEditProjectStore.save(
+                context,
+                asset.uri,
+                VideoEditProject(
+                    startFraction = (start.value / total).coerceIn(0f, 0.999f),
+                    endFraction = (end.value / total).coerceIn(0.001f, 1f)
+                )
+            )
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(StudioBackground).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
@@ -751,20 +773,32 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             android.widget.VideoView(ctx).apply {
                 setVideoURI(asset.uri)
                 setOnPreparedListener {
-                    duration.value = it.duration.coerceAtLeast(1).toFloat()
-                    end.value = duration.value
+                    val total = it.duration.coerceAtLeast(1).toFloat()
+                    duration.value = total
+                    start.value = (savedProject.startFraction * total).coerceIn(0f, total - 1f)
+                    end.value = (savedProject.endFraction * total).coerceIn(start.value + 1f, total)
                     ready.value = true
-                    status.value = "Preview ready"
+                    status.value = "Preview ready · trim range restored"
                     start()
                 }
                 setOnErrorListener { _, _, _ -> status.value = "Cannot preview this video"; true }
                 player.value = this
             }
         }, modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
+
+        val minimumGap = duration.value.coerceAtMost(500f)
         Text("Start: ${(start.value / 1000).toInt()} sec", color = Color.White)
-        Slider(value = start.value, onValueChange = { start.value = it.coerceAtMost(end.value - 500f) }, valueRange = 0f..duration.value)
+        Slider(
+            value = start.value.coerceIn(0f, duration.value),
+            onValueChange = { start.value = it.coerceIn(0f, (end.value - minimumGap).coerceAtLeast(0f)) },
+            valueRange = 0f..duration.value
+        )
         Text("End: ${(end.value / 1000).toInt()} sec", color = Color.White)
-        Slider(value = end.value, onValueChange = { end.value = it.coerceAtLeast(start.value + 500f) }, valueRange = 1f..duration.value)
+        Slider(
+            value = end.value.coerceIn(1f, duration.value),
+            onValueChange = { end.value = it.coerceIn((start.value + minimumGap).coerceAtMost(duration.value), duration.value) },
+            valueRange = 1f..duration.value
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { player.value?.seekTo(start.value.toInt()); player.value?.start() }, modifier = Modifier.weight(1f)) { Text("Preview") }
             Button(onClick = { start.value = 0f; end.value = duration.value }, modifier = Modifier.weight(1f)) { Text("Reset") }
@@ -782,6 +816,7 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)) {
             Text(if (busy.value) "Exporting…" else "Export trimmed video")
         }
+        Text("Trim selection is saved automatically.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
         Text(status.value, color = StudioCyan, fontSize = 12.sp)
     }
 }
