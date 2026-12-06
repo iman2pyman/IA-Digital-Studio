@@ -451,6 +451,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val saturation = remember { mutableStateOf(1f) }
     val rotation = remember { mutableStateOf(0f) }
     val cropRatio = remember { mutableStateOf(0f) }
+    val filterPreset = remember { mutableStateOf("Original") }
     val status = remember { mutableStateOf("Original image remains unchanged.") }
     val saving = remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(StudioBackground).padding(18.dp)) {
@@ -459,8 +460,20 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         AndroidView(factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageURI(asset.uri) } },
-            update = { view -> view.setImageURI(asset.uri); view.rotation = rotation.value; view.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value)) },
+            update = { view -> view.setImageURI(asset.uri); view.rotation = rotation.value; view.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value, filterPreset.value)) },
             modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)))
+        Text("Effects", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Original", "Mono", "Warm", "Cool").forEach { preset ->
+                Button(onClick = { filterPreset.value = preset }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp)) { Text(preset, fontSize = 10.sp) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Vintage", "Fade", "Vivid").forEach { preset ->
+                Button(onClick = { filterPreset.value = preset }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp)) { Text(preset, fontSize = 10.sp) }
+            }
+            Spacer(Modifier.weight(1f))
+        }
         Text("Crop ratio", color = Color.White, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = { cropRatio.value = 0f }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("Free") }
@@ -482,7 +495,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, filterPreset.value) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed"
             }
@@ -493,15 +506,25 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     }
 }
 
-private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float): android.graphics.ColorMatrix {
+private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, preset: String = "Original"): android.graphics.ColorMatrix {
     val sat = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
     val offset = (1f - contrast) * 128f + brightness
     val con = android.graphics.ColorMatrix(floatArrayOf(contrast,0f,0f,0f,offset, 0f,contrast,0f,0f,offset, 0f,0f,contrast,0f,offset, 0f,0f,0f,1f,0f))
     sat.postConcat(con)
+    val effect = when (preset) {
+        "Mono" -> android.graphics.ColorMatrix().apply { setSaturation(0f) }
+        "Warm" -> android.graphics.ColorMatrix(floatArrayOf(1.08f,0f,0f,0f,8f, 0f,1.02f,0f,0f,2f, 0f,0f,0.88f,0f,-5f, 0f,0f,0f,1f,0f))
+        "Cool" -> android.graphics.ColorMatrix(floatArrayOf(0.9f,0f,0f,0f,-4f, 0f,1.02f,0f,0f,0f, 0f,0f,1.12f,0f,8f, 0f,0f,0f,1f,0f))
+        "Vintage" -> android.graphics.ColorMatrix(floatArrayOf(0.92f,0.18f,0.05f,0f,8f, 0.08f,0.86f,0.08f,0f,4f, 0.04f,0.12f,0.72f,0f,-4f, 0f,0f,0f,1f,0f))
+        "Fade" -> android.graphics.ColorMatrix(floatArrayOf(0.88f,0f,0f,0f,18f, 0f,0.88f,0f,0f,18f, 0f,0f,0.88f,0f,18f, 0f,0f,0f,1f,0f))
+        "Vivid" -> android.graphics.ColorMatrix().apply { setSaturation(1.45f) }
+        else -> android.graphics.ColorMatrix()
+    }
+    sat.postConcat(effect)
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String): Boolean {
     val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
     var rotated: android.graphics.Bitmap = source
     if (rotation % 360f != 0f) {
@@ -525,7 +548,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         cropped = android.graphics.Bitmap.createBitmap(rotated, left, top, cropWidth, cropHeight)
     }
     val output = android.graphics.Bitmap.createBitmap(cropped.width, cropped.height, android.graphics.Bitmap.Config.ARGB_8888)
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness, contrast, saturation)) }
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness, contrast, saturation, preset)) }
     android.graphics.Canvas(output).drawBitmap(cropped, 0f, 0f, paint)
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".jpg")
