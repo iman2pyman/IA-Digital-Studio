@@ -492,6 +492,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val brushEnabled = remember(asset.uri) { mutableStateOf(false) }
     val brushColor = remember(asset.uri) { mutableStateOf("#FFFFFFFF") }
     val brushWidth = remember(asset.uri) { mutableStateOf(0.008f) }
+    val brushOpacity = remember(asset.uri) { mutableStateOf(1f) }
     val overlayInput = remember(asset.uri) { mutableStateOf("") }
     val brightness = remember(asset.uri) { mutableStateOf(savedProject.brightness) }
     val contrast = remember(asset.uri) { mutableStateOf(savedProject.contrast) }
@@ -578,7 +579,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             val brushView = frame.getChildAt(2) as PhotoBrushView
             brushView.setBrushState(
                 enabled = brushEnabled.value,
-                color = brushColor.value,
+                color = applyBrushOpacity(brushColor.value, brushOpacity.value),
                 strokeWidth = brushWidth.value,
                 imageWidth = image.drawable?.intrinsicWidth ?: 0,
                 imageHeight = image.drawable?.intrinsicHeight ?: 0,
@@ -640,6 +641,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         }
         Text("Brush size", color = Color.White, fontSize = 12.sp)
         Slider(value = brushWidth.value, onValueChange = { brushWidth.value = it }, valueRange = 0.002f..0.03f)
+        Text("Brush opacity · ${(brushOpacity.value * 100f).toInt()}%", color = Color.White, fontSize = 12.sp)
+        Slider(value = brushOpacity.value, onValueChange = { brushOpacity.value = it }, valueRange = 0.05f..1f)
         Text("Draw directly over the preview. Turn drawing off to use the editor controls.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
         Text("Text & sticker layers", color = StudioCyan, fontWeight = FontWeight.Bold)
         TextField(
@@ -1108,6 +1111,22 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
 
 
 
+
+private fun applyBrushOpacity(colorHex: String, opacity: Float): String {
+    val color = runCatching { android.graphics.Color.parseColor(colorHex) }
+        .getOrDefault(android.graphics.Color.WHITE)
+    val alpha = (opacity.coerceIn(0f, 1f) * 255f).toInt()
+    return String.format(
+        java.util.Locale.US,
+        "#%08X",
+        android.graphics.Color.argb(
+            alpha,
+            android.graphics.Color.red(color),
+            android.graphics.Color.green(color),
+            android.graphics.Color.blue(color)
+        )
+    )
+}
 
 private class PhotoBrushView(context: Context) : View(context) {
     private var enabled = false
