@@ -55,3 +55,9 @@ gradle assembleDebug
 3. Request Android media permissions only when needed and prefer the system Photo Picker.
 4. Keep premium features clearly separated from the free editing workflow.
 5. Never bundle or imitate third-party brand assets.
+
+## Multi-clip video timeline
+
+The workspace now includes a local multi-clip timeline editor for imported videos. Users can add workspace videos, reorder clips, remove clips, and adjust each source range in five-percent increments. Timeline projects are stored locally as versioned JSON, independently of the original media, and restored when the timeline is reopened.
+
+The timeline currently saves edit decisions only. Combined multi-clip video rendering, transitions, audio mixing, and frame-accurate timeline controls are not implemented yet.
