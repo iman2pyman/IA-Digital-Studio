@@ -35,7 +35,7 @@ gradle assembleDebug
 - Exposure compensation (-3 to +3 EV), brightness, contrast, saturation, temperature, tint, and hue
 - Shadows, highlights, and vibrance with matching live preview and full-resolution export processing
 - Vignette and creative color presets
-- Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets
+- Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets with adjustable horizontal/vertical crop framing
 - JPEG/PNG export with configurable JPEG quality
 - Automatic local persistence of edit parameters
 
