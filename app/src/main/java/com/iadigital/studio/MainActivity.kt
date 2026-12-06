@@ -819,18 +819,25 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
 private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Unit) {
     val context = LocalContext.current
     val projectId = "main_timeline"
+    val restoredProject = remember(projectId) { VideoTimelineProjectStore.load(context, projectId) }
     val clips = androidx.compose.runtime.remember(projectId, videoAssets) {
         mutableStateListOf<VideoTimelineClip>().apply {
-            val restored = VideoTimelineProjectStore.load(context, projectId)?.clips.orEmpty()
+            val restored = restoredProject?.clips.orEmpty()
             if (restored.isNotEmpty()) addAll(restored.filter { clip -> videoAssets.any { it.uri == clip.uri } })
             if (isEmpty()) videoAssets.forEach { asset ->
                 add(VideoTimelineClip(asset.uri.toString(), asset.uri, asset.name))
             }
         }
     }
+    val fps = remember { mutableStateOf(restoredProject?.framesPerSecond ?: 30) }
+    val canvasWidth = remember { mutableStateOf(restoredProject?.canvasWidth ?: 1920) }
+    val canvasHeight = remember { mutableStateOf(restoredProject?.canvasHeight ?: 1080) }
     val status = remember { mutableStateOf("Arrange clips and adjust each source range. Changes save automatically.") }
     fun persist() {
-        VideoTimelineProjectStore.save(context, projectId, VideoTimelineProject(clips.toList()))
+        VideoTimelineProjectStore.save(
+            context, projectId,
+            VideoTimelineProject(clips.toList(), fps.value, canvasWidth.value, canvasHeight.value)
+        )
         status.value = "Timeline saved on this device · ${clips.size} clip(s)"
     }
     Column(
@@ -883,6 +890,14 @@ private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Uni
                             persist()
                         }, modifier = Modifier.weight(1f)) { Text("Trim end +") }
                     }
+                    Button(
+                        onClick = {
+                            clips[index] = clip.copy(muted = !clip.muted)
+                            persist()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (clip.muted) Color(0xFF633849) else Color(0xFF24515A))
+                    ) { Text(if (clip.muted) "Clip audio: MUTED" else "Clip audio: ON") }
                 }
             }
         }
@@ -897,7 +912,22 @@ private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Uni
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = StudioViolet)
         ) { Text("Add remaining workspace videos") }
-        Text("Project settings · 1920 × 1080 · 30 FPS", color = Color(0xFFAAA9BD), fontSize = 12.sp)
+        Text("Canvas", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { canvasWidth.value = 1920; canvasHeight.value = 1080; persist() }, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = if (canvasWidth.value == 1920 && canvasHeight.value == 1080) StudioViolet else StudioSurface)) { Text("16:9") }
+            Button(onClick = { canvasWidth.value = 1080; canvasHeight.value = 1920; persist() }, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = if (canvasWidth.value == 1080 && canvasHeight.value == 1920) StudioViolet else StudioSurface)) { Text("9:16") }
+            Button(onClick = { canvasWidth.value = 1080; canvasHeight.value = 1080; persist() }, modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = if (canvasWidth.value == 1080 && canvasHeight.value == 1080) StudioViolet else StudioSurface)) { Text("1:1") }
+        }
+        Text("Frame rate", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(24, 30, 60).forEach { rate ->
+                Button(onClick = { fps.value = rate; persist() }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (fps.value == rate) StudioViolet else StudioSurface)) { Text("$rate FPS") }
+            }
+        }
         Text("Timeline editing is saved locally. Combined multi-clip rendering is not enabled yet.", color = StudioCyan, fontSize = 12.sp)
         Text(status.value, color = Color(0xFFAAA9BD), fontSize = 12.sp)
     }
