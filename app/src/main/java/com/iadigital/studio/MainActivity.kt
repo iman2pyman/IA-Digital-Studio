@@ -486,6 +486,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val overlays = remember(asset.uri) {
         mutableStateListOf<PhotoOverlayLayer>().apply { addAll(savedProject.overlays) }
     }
+    val brushStrokes = remember(asset.uri) {
+        mutableStateListOf<PhotoBrushStroke>().apply { addAll(savedProject.brushStrokes) }
+    }
+    val brushEnabled = remember(asset.uri) { mutableStateOf(false) }
+    val brushColor = remember(asset.uri) { mutableStateOf("#FFFFFFFF") }
+    val brushWidth = remember(asset.uri) { mutableStateOf(0.008f) }
     val overlayInput = remember(asset.uri) { mutableStateOf("") }
     val brightness = remember(asset.uri) { mutableStateOf(savedProject.brightness) }
     val contrast = remember(asset.uri) { mutableStateOf(savedProject.contrast) }
@@ -512,7 +518,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         asset.uri, brightness.value, contrast.value, saturation.value,
         temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, vibrance.value, exposure.value,
         rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value,
-        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList()
+        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList()
     ) {
         PhotoEditProjectStore.save(
             context, asset.uri,
@@ -537,7 +543,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 flipVertical = flipVertical.value,
                 exportFormat = exportFormat.value,
                 jpegQuality = jpegQuality.value,
-                overlays = overlays.toList()
+                overlays = overlays.toList(),
+                brushStrokes = brushStrokes.toList()
             )
         )
     }
@@ -553,6 +560,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(VignetteOverlayView(ctx),
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                addView(PhotoBrushView(ctx),
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             }
         }, update = { frame ->
             val image = frame.getChildAt(0) as ImageView
@@ -566,7 +575,17 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             image.scaleY = 1f
             image.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value, filterPreset.value, temperature.value, tint.value, hue.value, exposure.value))
             (frame.getChildAt(1) as VignetteOverlayView).intensity = vignette.value
-            while (frame.childCount > 2) frame.removeViewAt(frame.childCount - 1)
+            val brushView = frame.getChildAt(2) as PhotoBrushView
+            brushView.setBrushState(
+                enabled = brushEnabled.value,
+                color = brushColor.value,
+                strokeWidth = brushWidth.value,
+                strokes = brushStrokes.toList(),
+                onStrokeFinished = { stroke ->
+                    if (brushStrokes.size < 100) brushStrokes.add(stroke)
+                }
+            )
+            while (frame.childCount > 3) frame.removeViewAt(frame.childCount - 1)
             overlays.forEach { layer ->
                 val label = android.widget.TextView(frame.context).apply {
                     text = layer.text
@@ -588,6 +607,38 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 frame.addView(label, params)
             }
         }, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
+        Text("Drawing & retouch", color = StudioCyan, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { brushEnabled.value = !brushEnabled.value },
+                colors = ButtonDefaults.buttonColors(containerColor = if (brushEnabled.value) StudioViolet else StudioSurface),
+                modifier = Modifier.weight(1f)
+            ) { Text(if (brushEnabled.value) "Drawing ON" else "Draw on photo") }
+            Button(
+                enabled = brushStrokes.isNotEmpty(),
+                onClick = { brushStrokes.removeAt(brushStrokes.lastIndex) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Undo stroke") }
+            Button(
+                enabled = brushStrokes.isNotEmpty(),
+                onClick = { brushStrokes.clear() },
+                modifier = Modifier.weight(1f)
+            ) { Text("Clear") }
+        }
+        Text("Brush color", color = Color.White, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("#FFFFFFFF", "#FFFF5252", "#FFFFD740", "#FF40C4FF", "#FF69F0AE").forEach { color ->
+                Button(
+                    onClick = { brushColor.value = color },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(android.graphics.Color.parseColor(color))),
+                    modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)
+                ) { Text(if (brushColor.value == color) "✓" else " ") }
+            }
+        }
+        Text("Brush size", color = Color.White, fontSize = 12.sp)
+        Slider(value = brushWidth.value, onValueChange = { brushWidth.value = it }, valueRange = 0.002f..0.03f)
+        Text("Draw directly over the preview. Turn drawing off to use the editor controls.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
         Text("Text & sticker layers", color = StudioCyan, fontWeight = FontWeight.Bold)
         TextField(
             value = overlayInput.value,
@@ -717,7 +768,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList()) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList(), brushStrokes.toList()) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed · check image size, format, and available memory"
             }
@@ -956,7 +1007,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList()): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList()): Boolean {
     return try {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
@@ -1009,6 +1060,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val toned = applyVibrance(shadowAdjusted, vibrance)
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
+    drawPhotoBrushStrokes(android.graphics.Canvas(toned), toned.width, toned.height, brushStrokes)
     drawPhotoOverlays(android.graphics.Canvas(toned), toned.width, toned.height, overlays)
     var outputUri: Uri? = null
     var outputCommitted = false
@@ -1053,6 +1105,121 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
 }
 
 
+
+
+private class PhotoBrushView(context: Context) : View(context) {
+    private var enabled = false
+    private var color = "#FFFFFFFF"
+    private var strokeWidth = 0.008f
+    private var strokes: List<PhotoBrushStroke> = emptyList()
+    private var onStrokeFinished: (PhotoBrushStroke) -> Unit = {}
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    private val activePoints = mutableListOf<Float>()
+
+    fun setBrushState(
+        enabled: Boolean,
+        color: String,
+        strokeWidth: Float,
+        strokes: List<PhotoBrushStroke>,
+        onStrokeFinished: (PhotoBrushStroke) -> Unit
+    ) {
+        this.enabled = enabled
+        this.color = color
+        this.strokeWidth = strokeWidth
+        this.strokes = strokes
+        this.onStrokeFinished = onStrokeFinished
+        isClickable = enabled
+        invalidate()
+    }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        super.onDraw(canvas)
+        if (width <= 0 || height <= 0) return
+        strokes.forEach { drawStroke(canvas, it) }
+        if (activePoints.size >= 4) {
+            drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth))
+        }
+    }
+
+    private fun drawStroke(canvas: android.graphics.Canvas, stroke: PhotoBrushStroke) {
+        if (stroke.points.size < 4) return
+        paint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }
+            .getOrDefault(android.graphics.Color.WHITE)
+        paint.strokeWidth = (minOf(width, height) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+        val path = android.graphics.Path()
+        path.moveTo(stroke.points[0] * width, stroke.points[1] * height)
+        var index = 2
+        while (index + 1 < stroke.points.size) {
+            path.lineTo(stroke.points[index] * width, stroke.points[index + 1] * height)
+            index += 2
+        }
+        canvas.drawPath(path, paint)
+    }
+
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (!enabled || width <= 0 || height <= 0) return false
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                activePoints.clear()
+                activePoints.add((event.x / width).coerceIn(0f, 1f))
+                activePoints.add((event.y / height).coerceIn(0f, 1f))
+                invalidate()
+                return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (activePoints.size < 2000) {
+                    activePoints.add((event.x / width).coerceIn(0f, 1f))
+                    activePoints.add((event.y / height).coerceIn(0f, 1f))
+                }
+                invalidate()
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                if (activePoints.size >= 4 && event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                    onStrokeFinished(PhotoBrushStroke(activePoints.toList(), color, strokeWidth))
+                }
+                activePoints.clear()
+                parent?.requestDisallowInterceptTouchEvent(false)
+                invalidate()
+                return true
+            }
+        }
+        return true
+    }
+}
+
+private fun drawPhotoBrushStrokes(
+    canvas: android.graphics.Canvas,
+    width: Int,
+    height: Int,
+    strokes: List<PhotoBrushStroke>
+) {
+    if (width <= 0 || height <= 0) return
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    strokes.take(100).forEach { stroke ->
+        if (stroke.points.size < 4) return@forEach
+        paint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }
+            .getOrDefault(android.graphics.Color.WHITE)
+        paint.strokeWidth = (minOf(width, height) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+        val path = android.graphics.Path()
+        path.moveTo(stroke.points[0] * width, stroke.points[1] * height)
+        var index = 2
+        while (index + 1 < stroke.points.size) {
+            path.lineTo(stroke.points[index] * width, stroke.points[index + 1] * height)
+            index += 2
+        }
+        canvas.drawPath(path, paint)
+    }
+}
 
 private fun drawPhotoOverlays(
     canvas: android.graphics.Canvas,
