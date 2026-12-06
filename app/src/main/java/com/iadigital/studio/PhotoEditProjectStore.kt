@@ -26,6 +26,16 @@ internal data class PhotoBrushStroke(
     val isEraser: Boolean = false
 )
 
+internal data class PhotoShapeLayer(
+    val kind: String,
+    val startX: Float,
+    val startY: Float,
+    val endX: Float,
+    val endY: Float,
+    val color: String = "#FFFFFFFF",
+    val width: Float = 0.008f
+)
+
 internal data class PhotoEditProject(
 
     val brightness: Float = 0f,
@@ -49,7 +59,8 @@ internal data class PhotoEditProject(
     val exportFormat: String = "JPEG",
     val jpegQuality: Float = 95f,
     val overlays: List<PhotoOverlayLayer> = emptyList(),
-    val brushStrokes: List<PhotoBrushStroke> = emptyList()
+    val brushStrokes: List<PhotoBrushStroke> = emptyList(),
+    val shapes: List<PhotoShapeLayer> = emptyList()
 )
 
 internal object PhotoEditProjectStore {
@@ -94,6 +105,20 @@ internal object PhotoEditProjectStore {
                             color = item.optString("color", "#FFFFFFFF"),
                             width = item.optDouble("width", 0.008).toFloat(),
                             isEraser = item.optBoolean("isEraser", false)
+                        )
+                    }
+                }.orEmpty(),
+                shapes = json.optJSONArray("shapes")?.let { array ->
+                    (0 until minOf(array.length(), 100)).mapNotNull { index ->
+                        val item = array.optJSONObject(index) ?: return@mapNotNull null
+                        PhotoShapeLayer(
+                            kind = item.optString("kind", "line"),
+                            startX = item.optDouble("startX", 0.5).toFloat(),
+                            startY = item.optDouble("startY", 0.5).toFloat(),
+                            endX = item.optDouble("endX", 0.5).toFloat(),
+                            endY = item.optDouble("endY", 0.5).toFloat(),
+                            color = item.optString("color", "#FFFFFFFF"),
+                            width = item.optDouble("width", 0.008).toFloat()
                         )
                     }
                 }.orEmpty(),
@@ -155,6 +180,19 @@ internal object PhotoEditProjectStore {
                     })
                 }
             })
+            put("shapes", JSONArray().apply {
+                safe.shapes.forEach { shape ->
+                    put(JSONObject().apply {
+                        put("kind", shape.kind)
+                        put("startX", shape.startX)
+                        put("startY", shape.startY)
+                        put("endX", shape.endX)
+                        put("endY", shape.endY)
+                        put("color", shape.color)
+                        put("width", shape.width)
+                    })
+                }
+            })
             put("overlays", JSONArray().apply {
                 safe.overlays.forEach { layer ->
                     put(JSONObject().apply {
@@ -205,6 +243,16 @@ internal object PhotoEditProjectStore {
                 points = points,
                 color = stroke.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
                 width = safe(stroke.width, 0.008f, 0.001f, 0.05f)
+            )
+        },
+        shapes = shapes.take(100).mapNotNull { shape ->
+            if (shape.kind !in setOf("line", "rect", "ellipse")) null else shape.copy(
+                startX = safe(shape.startX, 0.5f, 0f, 1f),
+                startY = safe(shape.startY, 0.5f, 0f, 1f),
+                endX = safe(shape.endX, 0.5f, 0f, 1f),
+                endY = safe(shape.endY, 0.5f, 0f, 1f),
+                color = shape.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
+                width = safe(shape.width, 0.008f, 0.001f, 0.05f)
             )
         },
         overlays = overlays.take(40).mapNotNull { layer ->
