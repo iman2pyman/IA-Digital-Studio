@@ -909,6 +909,11 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val output = android.graphics.Bitmap.createBitmap(cropped.width, cropped.height, android.graphics.Bitmap.Config.ARGB_8888)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness, contrast, saturation, preset, temperature, tint, hue, exposure)) }
     android.graphics.Canvas(output).drawBitmap(cropped, 0f, 0f, paint)
+    // The full-resolution base render now owns the pixel data; release decode/transform
+    // intermediates before allocating tone and vibrance buffers to reduce peak memory.
+    if (cropped !== rotated && !cropped.isRecycled) cropped.recycle()
+    if (rotated !== source && !rotated.isRecycled) rotated.recycle()
+    if (!source.isRecycled) source.recycle()
     val shadowAdjusted = applyShadowHighlightTone(output, shadows, highlights)
     val toned = applyVibrance(shadowAdjusted, vibrance)
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
@@ -944,8 +949,9 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         }
     } catch (_: Exception) { false } finally {
         if (!outputCommitted) outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
-        if (cropped !== rotated) cropped.recycle()
-        if (rotated !== source) rotated.recycle()
+        if (cropped !== rotated && !cropped.isRecycled) cropped.recycle()
+        if (rotated !== source && !rotated.isRecycled) rotated.recycle()
+        if (!source.isRecycled) source.recycle()
         if (!output.isRecycled) output.recycle()
         if (toned !== output && !toned.isRecycled) toned.recycle()
         source.recycle()
