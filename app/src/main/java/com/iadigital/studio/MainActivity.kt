@@ -603,7 +603,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 Button(onClick = { cropOffsetX.value = 1f; cropOffsetY.value = 1f }, modifier = Modifier.weight(1f)) { Text("Bottom / right") }
             }
         }
-        Text("Crop framing is applied on export.", color = StudioCyan, fontSize = 11.sp)
+        Text("Live preview and export use the same crop framing.", color = StudioCyan, fontSize = 11.sp)
         Text("Brightness", color = Color.White)
         Slider(value = brightness.value, onValueChange = { brightness.value = it }, valueRange = -100f..100f)
         Text("Contrast", color = Color.White)
@@ -965,7 +965,7 @@ private fun VideoTimelineScreen(videoAssets: List<MediaAsset>, onBack: () -> Uni
     val rendering = remember { mutableStateOf(false) }
     val projectId = "main_timeline"
     val restoredProject = remember(projectId) { VideoTimelineProjectStore.load(context, projectId) }
-    val clips = androidx.compose.runtime.remember(projectId, videoAssets) {
+    val clips = androidx.compose.runtime.remember(projectId, videoAssets.map { it.uri.toString() }) {
         mutableStateListOf<VideoTimelineClip>().apply {
             val restored = restoredProject?.clips.orEmpty()
             if (restored.isNotEmpty()) addAll(restored.filter { clip -> videoAssets.any { it.uri == clip.uri } })
