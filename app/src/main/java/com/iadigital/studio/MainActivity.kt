@@ -479,6 +479,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val tint = remember(asset.uri) { mutableStateOf(savedProject.tint) }
     val hue = remember(asset.uri) { mutableStateOf(savedProject.hue) }
     val vignette = remember(asset.uri) { mutableStateOf(savedProject.vignette) }
+    val shadows = remember(asset.uri) { mutableStateOf(savedProject.shadows) }
+    val highlights = remember(asset.uri) { mutableStateOf(savedProject.highlights) }
     val exportFormat = remember(asset.uri) { mutableStateOf(savedProject.exportFormat) }
     val jpegQuality = remember(asset.uri) { mutableStateOf(savedProject.jpegQuality) }
     val rotation = remember(asset.uri) { mutableStateOf(savedProject.rotation) }
@@ -489,7 +491,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val status = remember(asset.uri) { mutableStateOf("Edits are saved automatically. Original image remains unchanged.") }
     LaunchedEffect(
         asset.uri, brightness.value, contrast.value, saturation.value,
-        temperature.value, tint.value, hue.value, vignette.value,
+        temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value,
         rotation.value, cropRatio.value, filterPreset.value,
         flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value
     ) {
@@ -503,6 +505,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 tint = tint.value,
                 hue = hue.value,
                 vignette = vignette.value,
+                shadows = shadows.value,
+                highlights = highlights.value,
                 rotation = rotation.value,
                 cropRatio = cropRatio.value,
                 filterPreset = filterPreset.value,
@@ -521,14 +525,14 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         }
         AndroidView(factory = { ctx ->
             FrameLayout(ctx).apply {
-                addView(ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageURI(asset.uri) },
+                addView(TonePreviewImageView(ctx, asset.uri).apply { scaleType = ImageView.ScaleType.FIT_CENTER },
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(VignetteOverlayView(ctx),
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             }
         }, update = { frame ->
             val image = frame.getChildAt(0) as ImageView
-            image.setImageURI(asset.uri)
+            (image as TonePreviewImageView).updateTone(shadows.value, highlights.value)
             image.rotation = rotation.value
             image.scaleX = if (flipHorizontal.value) -1f else 1f
             image.scaleY = if (flipVertical.value) -1f else 1f
@@ -579,6 +583,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Slider(value = tint.value, onValueChange = { tint.value = it }, valueRange = -100f..100f)
         Text("Hue", color = Color.White)
         Slider(value = hue.value, onValueChange = { hue.value = it }, valueRange = -180f..180f)
+        Text("Shadows: ${shadows.value.toInt()}", color = Color.White)
+        Slider(value = shadows.value, onValueChange = { shadows.value = it }, valueRange = -100f..100f)
+        Text("Highlights: ${highlights.value.toInt()}", color = Color.White)
+        Slider(value = highlights.value, onValueChange = { highlights.value = it }, valueRange = -100f..100f)
         Text("Vignette: ${(vignette.value * 100).toInt()}%", color = Color.White)
         Slider(value = vignette.value, onValueChange = { vignette.value = it }, valueRange = 0f..1f)
         Text("Export format", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -592,12 +600,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { rotation.value = (rotation.value + 90f) % 360f }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
-            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; temperature.value = 0f; tint.value = 0f; hue.value = 0f; vignette.value = 0f; rotation.value = 0f; cropRatio.value = 0f; filterPreset.value = "Original"; flipHorizontal.value = false; flipVertical.value = false }, modifier = Modifier.weight(1f)) { Text("Reset") }
+            Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; temperature.value = 0f; tint.value = 0f; hue.value = 0f; vignette.value = 0f; shadows.value = 0f; highlights.value = 0f; rotation.value = 0f; cropRatio.value = 0f; filterPreset.value = "Original"; flipHorizontal.value = false; flipVertical.value = false }, modifier = Modifier.weight(1f)) { Text("Reset") }
         }
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, exportFormat.value, jpegQuality.value.toInt()) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt()) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed"
             }
@@ -608,6 +616,71 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     }
 }
 
+
+private class TonePreviewImageView(context: Context, uri: Uri) : ImageView(context) {
+    private val sourceBitmap: android.graphics.Bitmap? = runCatching {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 900) sample *= 2
+        val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+        context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+    }.getOrNull()
+
+    fun setTone(shadows: Float, highlights: Float) {
+        val source = sourceBitmap ?: return
+        val output = applyShadowHighlightTone(source, shadows, highlights)
+        setImageBitmap(output)
+        if (output !== source) source.recycle()
+        // Keep a pristine source for subsequent slider updates.
+    }
+
+    private var pristine: android.graphics.Bitmap? = null
+
+    init {
+        pristine = sourceBitmap?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        sourceBitmap?.let { setImageBitmap(it) }
+    }
+
+    fun updateTone(shadows: Float, highlights: Float) {
+        val source = pristine ?: return
+        val output = applyShadowHighlightTone(source, shadows, highlights)
+        setImageBitmap(output)
+        if (output !== source) output.recycle()
+    }
+}
+
+private fun applyShadowHighlightTone(
+    source: android.graphics.Bitmap,
+    shadows: Float,
+    highlights: Float
+): android.graphics.Bitmap {
+    val shadowAmount = shadows.coerceIn(-100f, 100f) / 100f * 0.75f
+    val highlightAmount = highlights.coerceIn(-100f, 100f) / 100f * 0.75f
+    if (kotlin.math.abs(shadowAmount) < 0.0001f && kotlin.math.abs(highlightAmount) < 0.0001f) return source
+    val width = source.width
+    val height = source.height
+    val pixels = IntArray(width * height)
+    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    for (i in pixels.indices) {
+        val color = pixels[i]
+        val a = color ushr 24
+        val r = (color shr 16) and 255
+        val g = (color shr 8) and 255
+        val b = color and 255
+        val luminance = (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
+        val shadowWeight = (1f - luminance) * (1f - luminance)
+        val highlightWeight = luminance * luminance
+        val delta = shadowAmount * shadowWeight * 110f - highlightAmount * highlightWeight * 110f
+        val nr = (r + delta).toInt().coerceIn(0, 255)
+        val ng = (g + delta).toInt().coerceIn(0, 255)
+        val nb = (b + delta).toInt().coerceIn(0, 255)
+        pixels[i] = (a shl 24) or (nr shl 16) or (ng shl 8) or nb
+    }
+    return android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888).also {
+        it.setPixels(pixels, 0, width, 0, 0, width, height)
+    }
+}
 
 private class VignetteOverlayView(context: Context) : View(context) {
     var intensity: Float = 0f
@@ -688,7 +761,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, exportFormat: String, jpegQuality: Int): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int): Boolean {
     val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
     var rotated: android.graphics.Bitmap = source
     if (rotation % 360f != 0f || flipHorizontal || flipVertical) {
@@ -714,7 +787,8 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val output = android.graphics.Bitmap.createBitmap(cropped.width, cropped.height, android.graphics.Bitmap.Config.ARGB_8888)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness, contrast, saturation, preset, temperature, tint, hue)) }
     android.graphics.Canvas(output).drawBitmap(cropped, 0f, 0f, paint)
-    drawVignette(android.graphics.Canvas(output), output.width, output.height, vignette)
+    val toned = applyShadowHighlightTone(output, shadows, highlights)
+    drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + if (exportFormat == "PNG") ".png" else ".jpg")
         put(android.provider.MediaStore.Images.Media.MIME_TYPE, if (exportFormat == "PNG") "image/png" else "image/jpeg")
@@ -724,15 +798,16 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     return try {
         val target = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
         val written = context.contentResolver.openOutputStream(target)?.use { stream ->
-            if (exportFormat == "PNG") output.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
-            else output.compress(android.graphics.Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(60, 100), stream)
+            if (exportFormat == "PNG") toned.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+            else toned.compress(android.graphics.Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(60, 100), stream)
         } ?: false
         if (written) { values.clear(); values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0); context.contentResolver.update(target, values, null, null); true }
         else { context.contentResolver.delete(target, null, null); false }
     } catch (_: Exception) { false } finally {
         if (cropped !== rotated) cropped.recycle()
         if (rotated !== source) rotated.recycle()
-        output.recycle()
+        if (!output.isRecycled) output.recycle()
+        if (toned !== output && !toned.isRecycled) toned.recycle()
         source.recycle()
     }
 }
