@@ -155,7 +155,7 @@ internal object VideoTimelineRenderer {
                                 require(previousTimeUs == null || outputTimeUs > previousTimeUs) {
                                     "A source track contains non-monotonic timestamps; choose a different clip or export it again."
                                 }
-                                info.set(0, size, outputTimeUs, extractor.sampleFlags)
+                                info.set(0, size, outputTimeUs, extractorSampleToCodecFlags(extractor.sampleFlags))
                                 activeMuxer.writeSampleData(outputTrack, buffer, info)
                                 lastPresentationTimeUs[outputTrack] = outputTimeUs
                                 if (outputTrack == videoOutputTrack) writtenVideoSamples++
@@ -194,6 +194,25 @@ internal object VideoTimelineRenderer {
                 runCatching { resolver.delete(cleanupUri, null, null) }
             }
         }
+    }
+
+
+    /**
+     * MediaExtractor and MediaCodec have different flag contracts.
+     * Encrypted samples cannot be copied without a decryption pipeline.
+     */
+    private fun extractorSampleToCodecFlags(sampleFlags: Int): Int {
+        check(sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0) {
+            "Encrypted media samples cannot be copied without decryption."
+        }
+        var codecFlags = 0
+        if (sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+            codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME
+        }
+        if (sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME != 0) {
+            codecFlags = codecFlags or MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+        }
+        return codecFlags
     }
 
     private fun inspectSource(context: Context, uri: Uri): SourceInfo {
