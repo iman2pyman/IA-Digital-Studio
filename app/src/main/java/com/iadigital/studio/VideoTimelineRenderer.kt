@@ -85,9 +85,19 @@ internal object VideoTimelineRenderer {
                 var timelineOffsetUs = 0L
                 project.clips.forEachIndexed { index, clip ->
                     val source = sources[index]
-                    val startUs = (source.durationUs * clip.startFraction).toLong().coerceAtLeast(0L)
+                    val requestedStartUs = (source.durationUs * clip.startFraction).toLong().coerceAtLeast(0L)
                     val endUs = (source.durationUs * clip.endFraction).toLong().coerceAtMost(source.durationUs)
-                    require(endUs > startUs) { "A clip has an empty trim range" }
+                    require(endUs > requestedStartUs) { "A clip has an empty trim range" }
+                    val seekProbe = MediaExtractor()
+                    val effectiveStartUs = try {
+                        seekProbe.setDataSource(context, clip.uri, null)
+                        seekProbe.selectTrack(source.videoTrack)
+                        seekProbe.seekTo(requestedStartUs, MediaExtractor.SEEK_TO_NEXT_SYNC)
+                        seekProbe.sampleTime.takeIf { it >= requestedStartUs && it < endUs }
+                            ?: error("No keyframe found inside the selected trim range")
+                    } finally {
+                        seekProbe.release()
+                    }
                     val extractor = MediaExtractor()
                     try {
                         extractor.setDataSource(context, clip.uri, null)
@@ -109,6 +119,7 @@ internal object VideoTimelineRenderer {
                             }
                         }
                         require(selected.values.contains(videoOutputTrack)) { "A source video track is missing" }
+                        extractor.seekTo(effectiveStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                         val buffer = ByteBuffer.allocate(maxInputSize)
                         val info = MediaCodec.BufferInfo()
                         while (true) {
@@ -117,13 +128,13 @@ internal object VideoTimelineRenderer {
                             val sampleTime = extractor.sampleTime
                             if (sampleTime >= endUs) break
                             val outputTrack = selected[sourceTrack]
-                            if (outputTrack != null && sampleTime >= startUs) {
+                            if (outputTrack != null && sampleTime >= effectiveStartUs) {
                                 buffer.clear()
                                 val size = extractor.readSampleData(buffer, 0)
                                 if (size < 0) break
                                 info.offset = 0
                                 info.size = size
-                                info.presentationTimeUs = timelineOffsetUs + (sampleTime - startUs)
+                                info.presentationTimeUs = timelineOffsetUs + (sampleTime - effectiveStartUs)
                                 info.flags = extractor.sampleFlags
                                 activeMuxer.writeSampleData(outputTrack, buffer, info)
                             }
@@ -132,7 +143,7 @@ internal object VideoTimelineRenderer {
                     } finally {
                         extractor.release()
                     }
-                    timelineOffsetUs += endUs - startUs
+                    timelineOffsetUs += endUs - effectiveStartUs
                 }
                 activeMuxer.stop()
                 muxerStarted = false
