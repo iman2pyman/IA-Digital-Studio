@@ -19,6 +19,12 @@ internal data class PhotoOverlayLayer(
     val color: String = "#FFFFFFFF"
 )
 
+internal data class PhotoBrushStroke(
+    val points: List<Float>,
+    val color: String = "#FFFFFFFF",
+    val width: Float = 0.008f
+)
+
 internal data class PhotoEditProject(
 
     val brightness: Float = 0f,
@@ -41,7 +47,8 @@ internal data class PhotoEditProject(
     val flipVertical: Boolean = false,
     val exportFormat: String = "JPEG",
     val jpegQuality: Float = 95f,
-    val overlays: List<PhotoOverlayLayer> = emptyList()
+    val overlays: List<PhotoOverlayLayer> = emptyList(),
+    val brushStrokes: List<PhotoBrushStroke> = emptyList()
 )
 
 internal object PhotoEditProjectStore {
@@ -74,6 +81,20 @@ internal object PhotoEditProjectStore {
                 flipVertical = json.optBoolean("flipVertical", false),
                 exportFormat = json.optString("exportFormat", "JPEG"),
                 jpegQuality = json.optDouble("jpegQuality", 95.0).toFloat(),
+                brushStrokes = json.optJSONArray("brushStrokes")?.let { array ->
+                    (0 until minOf(array.length(), 100)).mapNotNull { index ->
+                        val item = array.optJSONObject(index) ?: return@mapNotNull null
+                        val rawPoints = item.optJSONArray("points") ?: return@mapNotNull null
+                        val points = (0 until minOf(rawPoints.length(), 2000)).mapNotNull { pointIndex ->
+                            rawPoints.optDouble(pointIndex).toFloat().takeIf { it.isFinite() }
+                        }
+                        if (points.size < 4 || points.size % 2 != 0) null else PhotoBrushStroke(
+                            points = points,
+                            color = item.optString("color", "#FFFFFFFF"),
+                            width = item.optDouble("width", 0.008).toFloat()
+                        )
+                    }
+                }.orEmpty()
                 overlays = json.optJSONArray("overlays")?.let { array ->
                     (0 until array.length()).mapNotNull { index ->
                         val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -122,6 +143,15 @@ internal object PhotoEditProjectStore {
             put("flipVertical", safe.flipVertical)
             put("exportFormat", safe.exportFormat)
             put("jpegQuality", safe.jpegQuality)
+            put("brushStrokes", JSONArray().apply {
+                safe.brushStrokes.forEach { stroke ->
+                    put(JSONObject().apply {
+                        put("points", JSONArray(stroke.points))
+                        put("color", stroke.color)
+                        put("width", stroke.width)
+                    })
+                }
+            })
             put("overlays", JSONArray().apply {
                 safe.overlays.forEach { layer ->
                     put(JSONObject().apply {
@@ -166,6 +196,14 @@ internal object PhotoEditProjectStore {
         } ?: "Original",
         exportFormat = if (exportFormat == "PNG") "PNG" else "JPEG",
         jpegQuality = safe(jpegQuality, 95f, 60f, 100f),
+        brushStrokes = brushStrokes.take(100).mapNotNull { stroke ->
+            val points = stroke.points.take(2000).map { safe(it, 0.5f, 0f, 1f) }
+            if (points.size < 4 || points.size % 2 != 0) null else stroke.copy(
+                points = points,
+                color = stroke.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
+                width = safe(stroke.width, 0.008f, 0.001f, 0.05f)
+            )
+        },
         overlays = overlays.take(40).mapNotNull { layer ->
             val text = layer.text.trim().take(120)
             if (text.isEmpty()) null else layer.copy(
