@@ -518,6 +518,13 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             Button(onClick = { flipHorizontal.value = !flipHorizontal.value }, modifier = Modifier.weight(1f)) { Text("Flip H") }
             Button(onClick = { flipVertical.value = !flipVertical.value }, modifier = Modifier.weight(1f)) { Text("Flip V") }
         }
+        Text("Straighten: ${rotation.value.toInt()}°", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Slider(value = rotation.value, onValueChange = { rotation.value = it }, valueRange = -45f..45f)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { rotation.value = (rotation.value - 0.5f).coerceAtLeast(-45f) }, modifier = Modifier.weight(1f)) { Text("−0.5°") }
+            Button(onClick = { rotation.value = 0f }, modifier = Modifier.weight(1f)) { Text("Level") }
+            Button(onClick = { rotation.value = (rotation.value + 0.5f).coerceAtMost(45f) }, modifier = Modifier.weight(1f)) { Text("+0.5°") }
+        }
         Text("Crop ratio", color = Color.White, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = { cropRatio.value = 0f }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("Free") }
