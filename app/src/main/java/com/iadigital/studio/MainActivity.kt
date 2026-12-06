@@ -608,7 +608,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 }
             )
             while (frame.childCount > 3) frame.removeViewAt(frame.childCount - 1)
-            overlays.forEach { layer ->
+            overlays.filter { it.visible }.forEach { layer ->
                 val label = android.widget.TextView(frame.context).apply {
                     text = layer.text
                     textSize = (22f * layer.scale).coerceIn(11f, 66f)
@@ -1408,8 +1408,8 @@ private class PhotoBrushView(context: Context) : View(context) {
         val rect = imageRect() ?: return
         val saveCount = canvas.saveLayer(rect, null)
         canvas.clipRect(rect)
-        strokes.forEach { drawStroke(canvas, it, rect) }
-        shapes.forEach { drawShape(canvas, it, rect) }
+        strokes.filter { it.visible }.forEach { drawStroke(canvas, it, rect) }
+        shapes.filter { it.visible }.forEach { drawShape(canvas, it, rect) }
         if (activePoints.size >= 4 && shapeMode == "free") {
             drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth, eraser), rect)
         }
@@ -1528,7 +1528,7 @@ private fun drawPhotoBrushStrokes(
         strokeJoin = android.graphics.Paint.Join.ROUND
     }
     val layerSaveCount = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-    strokes.take(100).forEach { stroke ->
+    strokes.take(100).filter { it.visible }.forEach { stroke ->
         if (stroke.points.size < 4) return@forEach
         paint.xfermode = if (stroke.isEraser) {
             android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
@@ -1558,7 +1558,7 @@ private fun drawPhotoShapes(canvas: android.graphics.Canvas, width: Int, height:
         strokeCap = android.graphics.Paint.Cap.ROUND
         strokeJoin = android.graphics.Paint.Join.ROUND
     }
-    shapes.take(100).forEach { shape ->
+    shapes.take(100).filter { it.visible }.forEach { shape ->
         paint.color = runCatching { android.graphics.Color.parseColor(shape.color) }.getOrDefault(android.graphics.Color.WHITE)
         paint.strokeWidth = (minOf(width, height) * shape.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
         val x1 = shape.startX.coerceIn(0f, 1f) * width
@@ -1581,7 +1581,7 @@ private fun drawPhotoOverlays(
     overlays: List<PhotoOverlayLayer>
 ) {
     if (width <= 0 || height <= 0) return
-    overlays.take(40).forEach { layer ->
+    overlays.take(40).filter { it.visible }.forEach { layer ->
         val text = layer.text.take(120)
         if (text.isBlank()) return@forEach
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
