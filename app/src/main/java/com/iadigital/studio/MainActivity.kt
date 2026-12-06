@@ -680,10 +680,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             onValueChange = { if (brushEraser.value) eraserWidth.value = it else brushWidth.value = it },
             valueRange = 0.002f..0.05f
         )
-        if (!brushEraser.value) {
+        if (!brushEraser.value && shapeMode.value == "free") {
             Text("Brush opacity · ${(brushOpacity.value * 100f).toInt()}%", color = Color.White, fontSize = 12.sp)
+            Slider(value = brushOpacity.value, onValueChange = { brushOpacity.value = it }, valueRange = 0.05f..1f)
         }
-        Slider(value = brushOpacity.value, onValueChange = { brushOpacity.value = it }, valueRange = 0.05f..1f)
         Text(
             if (shapeMode.value == "free") "Draw directly over the preview." else "Drag on the photo to create the selected shape.",
             color = Color(0xFFAAA9BD),
@@ -1057,7 +1057,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList()): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList()): Boolean {
     return try {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
@@ -1111,6 +1111,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
     drawPhotoBrushStrokes(android.graphics.Canvas(toned), toned.width, toned.height, brushStrokes)
+    drawPhotoShapes(android.graphics.Canvas(toned), toned.width, toned.height, shapes)
     drawPhotoOverlays(android.graphics.Canvas(toned), toned.width, toned.height, overlays)
     var outputUri: Uri? = null
     var outputCommitted = false
@@ -1181,7 +1182,15 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var imageWidth = 0
     private var imageHeight = 0
     private var strokes: List<PhotoBrushStroke> = emptyList()
+    private var shapes: List<PhotoShapeLayer> = emptyList()
+    private var shapeMode: String = "free"
     private var onStrokeFinished: (PhotoBrushStroke) -> Unit = {}
+    private var onShapeFinished: (PhotoShapeLayer) -> Unit = {}
+    private var shapeStartX = 0f
+    private var shapeStartY = 0f
+    private var shapeEndX = 0f
+    private var shapeEndY = 0f
+    private var shapeInProgress = false
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
         strokeCap = android.graphics.Paint.Cap.ROUND
@@ -1197,7 +1206,10 @@ private class PhotoBrushView(context: Context) : View(context) {
         imageWidth: Int,
         imageHeight: Int,
         strokes: List<PhotoBrushStroke>,
-        onStrokeFinished: (PhotoBrushStroke) -> Unit
+        shapes: List<PhotoShapeLayer>,
+        shapeMode: String,
+        onStrokeFinished: (PhotoBrushStroke) -> Unit,
+        onShapeFinished: (PhotoShapeLayer) -> Unit
     ) {
         this.enabled = enabled
         this.color = color
@@ -1206,7 +1218,10 @@ private class PhotoBrushView(context: Context) : View(context) {
         this.imageWidth = imageWidth
         this.imageHeight = imageHeight
         this.strokes = strokes
+        this.shapes = shapes
+        this.shapeMode = shapeMode
         this.onStrokeFinished = onStrokeFinished
+        this.onShapeFinished = onShapeFinished
         isClickable = enabled
         invalidate()
     }
@@ -1227,10 +1242,33 @@ private class PhotoBrushView(context: Context) : View(context) {
         val saveCount = canvas.saveLayer(rect, null)
         canvas.clipRect(rect)
         strokes.forEach { drawStroke(canvas, it, rect) }
-        if (activePoints.size >= 4) {
+        shapes.forEach { drawShape(canvas, it, rect) }
+        if (activePoints.size >= 4 && shapeMode == "free") {
             drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth, eraser), rect)
         }
+        if (shapeInProgress && shapeMode != "free") {
+            drawShape(canvas, PhotoShapeLayer(shapeMode, shapeStartX, shapeStartY, shapeEndX, shapeEndY, color, strokeWidth), rect)
+        }
         canvas.restoreToCount(saveCount)
+    }
+
+    private fun drawShape(canvas: android.graphics.Canvas, shape: PhotoShapeLayer, rect: android.graphics.RectF) {
+        val left = rect.left + minOf(shape.startX, shape.endX) * rect.width()
+        val top = rect.top + minOf(shape.startY, shape.endY) * rect.height()
+        val right = rect.left + maxOf(shape.startX, shape.endX) * rect.width()
+        val bottom = rect.top + maxOf(shape.startY, shape.endY) * rect.height()
+        paint.xfermode = null
+        paint.color = runCatching { android.graphics.Color.parseColor(shape.color) }.getOrDefault(android.graphics.Color.WHITE)
+        paint.strokeWidth = (minOf(rect.width(), rect.height()) * shape.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+        val bounds = android.graphics.RectF(left, top, right, bottom)
+        when (shape.kind) {
+            "line" -> canvas.drawLine(
+                rect.left + shape.startX * rect.width(), rect.top + shape.startY * rect.height(),
+                rect.left + shape.endX * rect.width(), rect.top + shape.endY * rect.height(), paint
+            )
+            "rect" -> canvas.drawRect(bounds, paint)
+            "ellipse" -> canvas.drawOval(bounds, paint)
+        }
     }
 
     private fun drawStroke(canvas: android.graphics.Canvas, stroke: PhotoBrushStroke, rect: android.graphics.RectF) {
@@ -1265,32 +1303,48 @@ private class PhotoBrushView(context: Context) : View(context) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 if (!rect.contains(event.x, event.y)) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
-                activePoints.clear()
-                activePoints.add(normalizedX(event.x))
-                activePoints.add(normalizedY(event.y))
-                invalidate()
-                return true
-            }
-            android.view.MotionEvent.ACTION_MOVE -> {
-                if (activePoints.isNotEmpty() && activePoints.size < 2000) {
+                if (shapeMode != "free" && !eraser) {
+                    shapeStartX = normalizedX(event.x)
+                    shapeStartY = normalizedY(event.y)
+                    shapeEndX = shapeStartX
+                    shapeEndY = shapeStartY
+                    shapeInProgress = true
+                } else {
+                    activePoints.clear()
                     activePoints.add(normalizedX(event.x))
                     activePoints.add(normalizedY(event.y))
                 }
                 invalidate()
-                return activePoints.isNotEmpty()
+                return true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (shapeInProgress) {
+                    shapeEndX = normalizedX(event.x)
+                    shapeEndY = normalizedY(event.y)
+                } else if (activePoints.isNotEmpty() && activePoints.size < 2000) {
+                    activePoints.add(normalizedX(event.x))
+                    activePoints.add(normalizedY(event.y))
+                }
+                invalidate()
+                return shapeInProgress || activePoints.isNotEmpty()
             }
             android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                if (activePoints.size >= 4 && event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                if (shapeInProgress && event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                    shapeEndX = normalizedX(event.x)
+                    shapeEndY = normalizedY(event.y)
+                    onShapeFinished(PhotoShapeLayer(shapeMode, shapeStartX, shapeStartY, shapeEndX, shapeEndY, color, strokeWidth))
+                } else if (activePoints.size >= 4 && event.actionMasked == android.view.MotionEvent.ACTION_UP) {
                     onStrokeFinished(PhotoBrushStroke(activePoints.toList(), color, strokeWidth, eraser))
                 }
-                val hadStroke = activePoints.isNotEmpty()
+                val hadStroke = shapeInProgress || activePoints.isNotEmpty()
+                shapeInProgress = false
                 activePoints.clear()
                 parent?.requestDisallowInterceptTouchEvent(false)
                 invalidate()
                 return hadStroke
             }
         }
-        return activePoints.isNotEmpty()
+        return shapeInProgress || activePoints.isNotEmpty()
     }
 }
 
@@ -1328,6 +1382,29 @@ private fun drawPhotoBrushStrokes(
     }
     paint.xfermode = null
     canvas.restoreToCount(layerSaveCount)
+}
+
+private fun drawPhotoShapes(canvas: android.graphics.Canvas, width: Int, height: Int, shapes: List<PhotoShapeLayer>) {
+    if (width <= 0 || height <= 0) return
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    shapes.take(100).forEach { shape ->
+        paint.color = runCatching { android.graphics.Color.parseColor(shape.color) }.getOrDefault(android.graphics.Color.WHITE)
+        paint.strokeWidth = (minOf(width, height) * shape.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+        val x1 = shape.startX.coerceIn(0f, 1f) * width
+        val y1 = shape.startY.coerceIn(0f, 1f) * height
+        val x2 = shape.endX.coerceIn(0f, 1f) * width
+        val y2 = shape.endY.coerceIn(0f, 1f) * height
+        val bounds = android.graphics.RectF(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2))
+        when (shape.kind) {
+            "line" -> canvas.drawLine(x1, y1, x2, y2, paint)
+            "rect" -> canvas.drawRect(bounds, paint)
+            "ellipse" -> canvas.drawOval(bounds, paint)
+        }
+    }
 }
 
 private fun drawPhotoOverlays(
