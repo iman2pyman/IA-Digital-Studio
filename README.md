@@ -32,7 +32,7 @@ gradle assembleDebug
 ## Implemented editing capabilities
 
 ### Photo
-- Brightness, contrast, saturation, temperature, tint, and hue
+- Exposure compensation (-3 to +3 EV), brightness, contrast, saturation, temperature, tint, and hue
 - Shadows, highlights, and vibrance with matching live preview and full-resolution export processing
 - Vignette and creative color presets
 - Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets
@@ -62,7 +62,7 @@ The workspace now includes a local multi-clip timeline editor for imported video
 
 The timeline stores non-destructive edit decisions locally. Compatible-source combined MP4 stream-copy export is implemented; transitions, re-encoding, audio mixing, and frame-accurate timeline controls are not implemented yet.
 
-Timeline project settings now include 16:9, 9:16, and 1:1 canvas presets, 24/30/60 FPS choices, and a per-clip mute flag. These settings are persisted locally with the clip order and source trim fractions. They are edit metadata only until the multi-clip render pipeline is implemented.
+Timeline project settings now include 16:9, 9:16, and 1:1 canvas presets, 24/30/60 FPS choices, and a per-clip mute flag. These settings are persisted locally with the clip order and source trim fractions. The current stream-copy export preserves source dimensions and frame rate; canvas and FPS choices remain metadata until the re-encoding renderer is implemented.
 
 ### Multi-clip MP4 export
 - Offline stream-copy rendering combines compatible clips into one MP4 without re-encoding.
