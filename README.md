@@ -7,7 +7,7 @@ A professional, offline-first Android photo and video editing studio.
 - **Language/UI:** Kotlin + Jetpack Compose
 - **Editing model:** On-device processing; no account or cloud upload required
 - **Release model:** Freemium
-- **Initial focus:** A polished editing workspace, media import, non-destructive edit sessions, photo tools, and video trimming.
+- **Current focus:** A polished editing workspace, persistent non-destructive projects, professional photo adjustments, and offline video trimming.
 
 ## Project structure
 ```
@@ -15,6 +15,9 @@ app/
   src/main/
     java/com/iadigital/studio/
       MainActivity.kt
+      MediaSessionStore.kt
+      PhotoEditProjectStore.kt
+      VideoEditProjectStore.kt
     AndroidManifest.xml
 ```
 
@@ -25,6 +28,25 @@ For a local debug build:
 ```bash
 gradle assembleDebug
 ```
+
+## Implemented editing capabilities
+
+### Photo
+- Brightness, contrast, saturation, temperature, tint, and hue
+- Shadows and highlights with matching live preview and export processing
+- Vignette and creative color presets
+- Straighten, 90-degree rotation, horizontal/vertical flip, and aspect-ratio crop presets
+- JPEG/PNG export with configurable JPEG quality
+- Automatic local persistence of edit parameters
+
+### Video
+- On-device video preview and start/end trimming
+- Local MP4 export through Android media APIs
+- Automatic persistence of trim selection
+
+### Workspace
+- Android Photo Picker import for multiple images and videos
+- Local session restoration and removal of selected media
 
 ## Development principles
 1. Keep editing and media processing on-device by default.
