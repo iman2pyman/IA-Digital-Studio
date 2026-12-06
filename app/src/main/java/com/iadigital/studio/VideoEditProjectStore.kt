@@ -1,0 +1,46 @@
+package com.iadigital.studio
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONObject
+
+/** Stores a video's selected trim range as normalized fractions of its duration. */
+internal data class VideoEditProject(
+    val startFraction: Float = 0f,
+    val endFraction: Float = 1f
+) {
+    fun sanitized(): VideoEditProject {
+        val safeStart = startFraction.coerceIn(0f, 0.999f)
+        val safeEnd = endFraction.coerceIn(safeStart + 0.001f, 1f)
+        return VideoEditProject(safeStart, safeEnd)
+    }
+}
+
+internal object VideoEditProjectStore {
+    private const val PREFS = "ia_digital_studio_video_projects"
+    private const val KEY_PREFIX = "video:"
+
+    fun load(context: Context, source: Uri): VideoEditProject {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_PREFIX + source.toString(), null) ?: return VideoEditProject()
+        return runCatching {
+            val json = JSONObject(raw)
+            VideoEditProject(
+                startFraction = json.optDouble("start", 0.0).toFloat(),
+                endFraction = json.optDouble("end", 1.0).toFloat()
+            ).sanitized()
+        }.getOrDefault(VideoEditProject())
+    }
+
+    fun save(context: Context, source: Uri, project: VideoEditProject) {
+        val safe = project.sanitized()
+        val json = JSONObject().apply {
+            put("start", safe.startFraction)
+            put("end", safe.endFraction)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PREFIX + source.toString(), json.toString())
+            .apply()
+    }
+}
