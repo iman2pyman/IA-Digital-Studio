@@ -1,0 +1,225 @@
+package com.iadigital.studio
+
+import android.content.ContentValues
+import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
+import android.net.Uri
+import android.provider.MediaStore
+import java.nio.ByteBuffer
+
+/**
+ * Stream-copy timeline renderer. It intentionally accepts only clips with compatible
+ * encoded track formats; it does not silently re-encode or degrade source quality.
+ */
+internal object VideoTimelineRenderer {
+
+    private data class SourceInfo(
+        val durationUs: Long,
+        val rotation: Int,
+        val videoTrack: Int,
+        val audioTrack: Int?,
+        val videoFormat: MediaFormat,
+        val audioFormat: MediaFormat?,
+        val maxInputSize: Int
+    )
+
+    fun render(context: Context, project: VideoTimelineProject): Result<Uri> {
+        if (project.clips.isEmpty()) return Result.failure(IllegalArgumentException("Timeline is empty"))
+        val resolver = context.contentResolver
+        val sources = mutableListOf<SourceInfo>()
+        var outputUri: Uri? = null
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        try {
+            project.clips.forEach { clip ->
+                val info = inspectSource(context, clip.uri)
+                require(clip.startFraction in 0f..1f && clip.endFraction in 0f..1f && clip.endFraction > clip.startFraction)
+                sources += info
+            }
+
+            val referenceVideo = sources.first().videoFormat
+            val referenceVideoSignature = formatSignature(referenceVideo)
+            require(sources.all { formatSignature(it.videoFormat) == referenceVideoSignature }) {
+                "Video codec or dimensions differ. Use clips exported with matching video settings."
+            }
+            val rotations = sources.map { it.rotation }.distinct()
+            require(rotations.size == 1) { "Clip orientations differ. Rotate clips to the same orientation before combining." }
+
+            val audioCandidates = project.clips.indices
+                .filter { !project.clips[it].muted }
+                .mapNotNull { sources[it].audioFormat }
+            val referenceAudio = audioCandidates.firstOrNull()
+            if (referenceAudio != null) {
+                val signature = formatSignature(referenceAudio)
+                require(audioCandidates.all { formatSignature(it) == signature }) {
+                    "Audio formats differ. Mute incompatible clips or normalize their audio first."
+                }
+            }
+
+            val maxInputSize = sources.maxOf { it.maxInputSize }.coerceIn(256 * 1024, 64 * 1024 * 1024)
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, "IA_Studio_Timeline_${System.currentTimeMillis()}.mp4")
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/IA Digital Studio")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            outputUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: error("Unable to create output video")
+            val output = resolver.openFileDescriptor(outputUri, "w")
+                ?: error("Unable to open output video")
+            output.use { descriptor ->
+                muxer = MediaMuxer(descriptor.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                val videoOutputTrack = muxer.addTrack(referenceVideo)
+                val audioOutputTrack = referenceAudio?.let { muxer.addTrack(it) }
+                val rotation = rotations.first()
+                if (rotation in setOf(0, 90, 180, 270)) muxer.setOrientationHint(rotation)
+                muxer.start()
+                muxerStarted = true
+
+                var timelineOffsetUs = 0L
+                project.clips.forEachIndexed { index, clip ->
+                    val source = sources[index]
+                    val startUs = (source.durationUs * clip.startFraction).toLong().coerceAtLeast(0L)
+                    val endUs = (source.durationUs * clip.endFraction).toLong().coerceAtMost(source.durationUs)
+                    require(endUs > startUs) { "A clip has an empty trim range" }
+                    val extractor = MediaExtractor()
+                    try {
+                        extractor.setDataSource(context, clip.uri, null)
+                        val selected = mutableMapOf<Int, Int>()
+                        for (track in 0 until extractor.trackCount) {
+                            val format = extractor.getTrackFormat(track)
+                            val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                            when {
+                                mime.startsWith("video/") -> {
+                                    require(formatSignature(format) == referenceVideoSignature)
+                                    extractor.selectTrack(track)
+                                    selected[track] = videoOutputTrack
+                                }
+                                mime.startsWith("audio/") && !clip.muted && audioOutputTrack != null -> {
+                                    val expected = referenceAudio ?: continue
+                                    require(formatSignature(format) == formatSignature(expected))
+                                    extractor.selectTrack(track)
+                                    selected[track] = audioOutputTrack
+                                }
+                            }
+                        }
+                        require(selected.values.contains(videoOutputTrack)) { "A source video track is missing" }
+                        val buffer = ByteBuffer.allocate(maxInputSize)
+                        val info = MediaMuxer.BufferInfo()
+                        while (true) {
+                            val sourceTrack = extractor.sampleTrackIndex
+                            if (sourceTrack < 0) break
+                            val sampleTime = extractor.sampleTime
+                            if (sampleTime >= endUs) break
+                            val outputTrack = selected[sourceTrack]
+                            if (outputTrack != null && sampleTime >= startUs) {
+                                buffer.clear()
+                                val size = extractor.readSampleData(buffer, 0)
+                                if (size < 0) break
+                                info.offset = 0
+                                info.size = size
+                                info.presentationTimeUs = timelineOffsetUs + (sampleTime - startUs)
+                                info.flags = extractor.sampleFlags
+                                muxer.writeSampleData(outputTrack, buffer, info)
+                            }
+                            extractor.advance()
+                        }
+                    } finally {
+                        extractor.release()
+                    }
+                    timelineOffsetUs += endUs - startUs
+                }
+                muxer.stop()
+                muxerStarted = false
+            }
+            muxer.release()
+            muxer = null
+            val completed = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+            resolver.update(outputUri, completed, null, null)
+            return Result.success(outputUri)
+        } catch (error: Exception) {
+            return Result.failure(error)
+        } finally {
+            if (muxerStarted) runCatching { muxer?.stop() }
+            runCatching { muxer?.release() }
+            sources.clear()
+            if (outputUri != null) {
+                val pending = runCatching {
+                    resolver.query(outputUri, arrayOf(MediaStore.Video.Media.IS_PENDING), null, null, null)
+                        ?.use { cursor -> cursor.moveToFirst() && cursor.getInt(0) == 1 } ?: true
+                }.getOrDefault(true)
+                if (pending) runCatching { resolver.delete(outputUri, null, null) }
+            }
+        }
+    }
+
+    private fun inspectSource(context: Context, uri: Uri): SourceInfo {
+        val retriever = MediaMetadataRetriever()
+        val extractor = MediaExtractor()
+        try {
+            retriever.setDataSource(context, uri)
+            val durationUs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) * 1000L
+            require(durationUs > 0L) { "Unable to read clip duration" }
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            extractor.setDataSource(context, uri, null)
+            var videoTrack = -1
+            var audioTrack: Int? = null
+            var videoFormat: MediaFormat? = null
+            var audioFormat: MediaFormat? = null
+            var maxInput = 4 * 1024 * 1024
+            for (index in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(index)
+                val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+                when {
+                    mime.startsWith("video/") && videoTrack < 0 -> {
+                        videoTrack = index
+                        videoFormat = format
+                    }
+                    mime.startsWith("audio/") && audioTrack == null -> {
+                        audioTrack = index
+                        audioFormat = format
+                    }
+                }
+                if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                    maxInput = maxOf(maxInput, format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+                }
+            }
+            require(videoTrack >= 0 && videoFormat != null) { "A clip has no video track" }
+            return SourceInfo(durationUs, rotation, videoTrack, audioTrack, videoFormat!!, audioFormat, maxInput)
+        } finally {
+            extractor.release()
+            retriever.release()
+        }
+    }
+
+    private fun formatSignature(format: MediaFormat): List<String> {
+        val keys = listOf(
+            MediaFormat.KEY_MIME,
+            MediaFormat.KEY_WIDTH,
+            MediaFormat.KEY_HEIGHT,
+            MediaFormat.KEY_FRAME_RATE,
+            MediaFormat.KEY_PROFILE,
+            MediaFormat.KEY_LEVEL,
+            MediaFormat.KEY_SAMPLE_RATE,
+            MediaFormat.KEY_CHANNEL_COUNT,
+            "csd-0",
+            "csd-1",
+            "csd-2"
+        )
+        return keys.mapNotNull { key ->
+            if (!format.containsKey(key)) null
+            else {
+                val value = runCatching { format.getByteBuffer(key) }.getOrNull()
+                if (value != null) {
+                    val copy = value.duplicate()
+                    val bytes = ByteArray(copy.remaining())
+                    copy.get(bytes)
+                    "$key:${bytes.joinToString("") { "%02x".format(it) }}"
+                } else "$key:${runCatching { format.getString(key) }.getOrNull() ?: runCatching { format.getInteger(key).toString() }.getOrNull() ?: "present"}"
+            }
+        }
+    }
+}
