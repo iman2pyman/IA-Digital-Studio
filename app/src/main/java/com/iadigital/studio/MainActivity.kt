@@ -75,7 +75,7 @@ private val StudioSurface = Color(0xFF171927)
 private val StudioViolet = Color(0xFF9B7BFF)
 private val StudioCyan = Color(0xFF56D9E8)
 
-private data class MediaAsset(
+internal data class MediaAsset(
     val uri: Uri,
     val name: String,
     val mimeType: String?
@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun StudioApp() {
     val context = LocalContext.current
-    val assets = remember { mutableStateListOf<MediaAsset>() }
+    val assets = remember { mutableStateListOf<MediaAsset>().apply { addAll(MediaSessionStore.restore(context)) } }
     val screen = remember { mutableStateOf("home") }
     val message = remember { mutableStateOf("Choose media to begin editing on your device.") }
     val editingAsset = remember { mutableStateOf<MediaAsset?>(null) }
@@ -175,6 +175,7 @@ private fun addSelectedMedia(
     assets: MutableList<MediaAsset>
 ) {
     uris.forEach { uri ->
+        MediaSessionStore.retainReadPermission(context, uri)
         if (assets.none { it.uri == uri }) {
             val mime = context.contentResolver.getType(uri)
             val name = runCatching {
@@ -188,6 +189,7 @@ private fun addSelectedMedia(
             assets.add(MediaAsset(uri, name, mime))
         }
     }
+    MediaSessionStore.save(context, assets)
 }
 
 @Composable
