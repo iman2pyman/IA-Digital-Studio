@@ -550,10 +550,14 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
         }, update = { frame ->
             val image = frame.getChildAt(0) as ImageView
-            (image as TonePreviewImageView).updateTone(shadows.value, highlights.value, vibrance.value)
-            image.rotation = rotation.value
-            image.scaleX = if (flipHorizontal.value) -1f else 1f
-            image.scaleY = if (flipVertical.value) -1f else 1f
+            (image as TonePreviewImageView).updateEditorPreview(
+                shadows.value, highlights.value, vibrance.value,
+                rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value,
+                flipHorizontal.value, flipVertical.value
+            )
+            image.rotation = 0f
+            image.scaleX = 1f
+            image.scaleY = 1f
             image.colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness.value, contrast.value, saturation.value, filterPreset.value, temperature.value, tint.value, hue.value, exposure.value))
             (frame.getChildAt(1) as VignetteOverlayView).intensity = vignette.value
         }, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
@@ -663,6 +667,59 @@ private class TonePreviewImageView(context: Context, uri: Uri) : ImageView(conte
 
     init {
         setImageBitmap(pristine)
+    }
+
+    fun updateEditorPreview(
+        shadows: Float,
+        highlights: Float,
+        vibrance: Float,
+        rotation: Float,
+        cropRatio: Float,
+        cropOffsetX: Float,
+        cropOffsetY: Float,
+        flipHorizontal: Boolean,
+        flipVertical: Boolean
+    ) {
+        val source = pristine ?: return
+        var transformed: android.graphics.Bitmap = source
+        if (rotation % 360f != 0f || flipHorizontal || flipVertical) {
+            val matrix = android.graphics.Matrix().apply {
+                postRotate(rotation)
+                postScale(if (flipHorizontal) -1f else 1f, if (flipVertical) -1f else 1f)
+            }
+            transformed = android.graphics.Bitmap.createBitmap(
+                source, 0, 0, source.width, source.height, matrix, true
+            )
+        }
+        var cropped: android.graphics.Bitmap = transformed
+        if (cropRatio > 0f) {
+            val sourceRatio = transformed.width.toFloat() / transformed.height.toFloat()
+            val cropWidth: Int
+            val cropHeight: Int
+            if (sourceRatio > cropRatio) {
+                cropHeight = transformed.height
+                cropWidth = (cropHeight * cropRatio).toInt().coerceIn(1, transformed.width)
+            } else {
+                cropWidth = transformed.width
+                cropHeight = (cropWidth / cropRatio).toInt().coerceIn(1, transformed.height)
+            }
+            val maxLeft = (transformed.width - cropWidth) / 2
+            val maxTop = (transformed.height - cropHeight) / 2
+            val left = (maxLeft + cropOffsetX.coerceIn(-1f, 1f) * maxLeft)
+                .toInt().coerceIn(0, transformed.width - cropWidth)
+            val top = (maxTop + cropOffsetY.coerceIn(-1f, 1f) * maxTop)
+                .toInt().coerceIn(0, transformed.height - cropHeight)
+            cropped = android.graphics.Bitmap.createBitmap(transformed, left, top, cropWidth, cropHeight)
+        }
+        val toned = applyShadowHighlightTone(cropped, shadows, highlights)
+        val output = applyVibrance(toned, vibrance)
+        if (toned !== cropped && toned !== output && !toned.isRecycled) toned.recycle()
+        if (cropped !== transformed && !cropped.isRecycled) cropped.recycle()
+        if (transformed !== source && !transformed.isRecycled) transformed.recycle()
+        val previous = rendered
+        setImageBitmap(output)
+        rendered = output.takeIf { it !== source }
+        if (previous != null && previous !== output && !previous.isRecycled) previous.recycle()
     }
 
     fun updateTone(shadows: Float, highlights: Float, vibrance: Float) {
