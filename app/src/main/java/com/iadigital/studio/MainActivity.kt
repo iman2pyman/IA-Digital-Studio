@@ -812,12 +812,13 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val duration = remember(asset.uri) { mutableStateOf(1f) }
     val start = remember(asset.uri) { mutableStateOf(0f) }
     val end = remember(asset.uri) { mutableStateOf(1f) }
+    val includeAudio = remember(asset.uri) { mutableStateOf(savedProject.includeAudio) }
     val ready = remember(asset.uri) { mutableStateOf(false) }
     val busy = remember(asset.uri) { mutableStateOf(false) }
     val status = remember(asset.uri) { mutableStateOf("Loading video…") }
     val player = remember(asset.uri) { mutableStateOf<android.widget.VideoView?>(null) }
 
-    LaunchedEffect(asset.uri, ready.value, duration.value, start.value, end.value) {
+    LaunchedEffect(asset.uri, ready.value, duration.value, start.value, end.value, includeAudio.value) {
         if (ready.value) {
             val total = duration.value.coerceAtLeast(1f)
             VideoEditProjectStore.save(
@@ -825,7 +826,8 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 asset.uri,
                 VideoEditProject(
                     startFraction = (start.value / total).coerceIn(0f, 0.999f),
-                    endFraction = (end.value / total).coerceIn(0.001f, 1f)
+                    endFraction = (end.value / total).coerceIn(0.001f, 1f),
+                    includeAudio = includeAudio.value
                 )
             )
         }
@@ -870,12 +872,15 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             Button(onClick = { player.value?.seekTo(start.value.toInt()); player.value?.start() }, modifier = Modifier.weight(1f)) { Text("Preview") }
             Button(onClick = { start.value = 0f; end.value = duration.value }, modifier = Modifier.weight(1f)) { Text("Reset") }
         }
+        Button(onClick = { includeAudio.value = !includeAudio.value }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (includeAudio.value) Color(0xFF24515A) else StudioSurface)) {
+            Text(if (includeAudio.value) "Original audio: ON" else "Original audio: OFF · Export muted")
+        }
         Button(enabled = ready.value && !busy.value && end.value > start.value, onClick = {
             busy.value = true
             status.value = "Exporting…"
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
-                    trimVideo(context, asset.uri, start.value.toLong() * 1000L, end.value.toLong() * 1000L)
+                    trimVideo(context, asset.uri, start.value.toLong() * 1000L, end.value.toLong() * 1000L, includeAudio.value)
                 }
                 busy.value = false
                 status.value = result ?: "Export failed"
@@ -888,7 +893,7 @@ private fun VideoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     }
 }
 
-private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long): String? {
+private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long, includeAudio: Boolean): String? {
     val resolver = context.contentResolver
     val values = android.content.ContentValues().apply {
         put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".mp4")
@@ -908,15 +913,17 @@ private fun trimVideo(context: Context, source: Uri, startUs: Long, endUs: Long)
                 requireNotNull(output)
                 muxer = android.media.MediaMuxer(output.fileDescriptor, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
                 val tracks = mutableMapOf<Int, Int>()
+                var hasVideoTrack = false
                 for (i in 0 until extractor!!.trackCount) {
                     val format = extractor!!.getTrackFormat(i)
                     val mime = format.getString(android.media.MediaFormat.KEY_MIME) ?: continue
-                    if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+                    if (mime.startsWith("video/") || (includeAudio && mime.startsWith("audio/"))) {
                         extractor!!.selectTrack(i)
                         tracks[i] = muxer!!.addTrack(format)
+                        if (mime.startsWith("video/")) hasVideoTrack = true
                     }
                 }
-                require(tracks.isNotEmpty())
+                require(hasVideoTrack && tracks.isNotEmpty())
                 muxer!!.start()
                 val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
                 val info = android.media.MediaCodec.BufferInfo()
