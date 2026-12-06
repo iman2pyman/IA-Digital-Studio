@@ -60,7 +60,7 @@ gradle assembleDebug
 
 The workspace now includes a local multi-clip timeline editor for imported videos. Users can add workspace videos, reorder clips, remove clips, and adjust each source range in five-percent increments. Timeline projects are stored locally as versioned JSON, independently of the original media, and restored when the timeline is reopened.
 
-The timeline currently saves edit decisions only. Combined multi-clip video rendering, transitions, audio mixing, and frame-accurate timeline controls are not implemented yet.
+The timeline stores non-destructive edit decisions locally. Compatible-source combined MP4 stream-copy export is implemented; transitions, re-encoding, audio mixing, and frame-accurate timeline controls are not implemented yet.
 
 Timeline project settings now include 16:9, 9:16, and 1:1 canvas presets, 24/30/60 FPS choices, and a per-clip mute flag. These settings are persisted locally with the clip order and source trim fractions. They are edit metadata only until the multi-clip render pipeline is implemented.
 
@@ -71,3 +71,10 @@ Timeline project settings now include 16:9, 9:16, and 1:1 canvas presets, 24/30/
 - Trim starts are aligned forward to the next video keyframe, so the exported in/out points can differ slightly from the requested positions.
 - Stream-copy preserves the source resolution and frame rate. The timeline's canvas and FPS selections are currently saved as project metadata and do not rescale or re-encode output.
 - Export is written to the device's Movies/IA Digital Studio collection.
+
+
+## Freemium entitlement foundation
+- A centralized feature catalog separates free editing from premium capabilities.
+- Premium access is represented by a time-aware entitlement model and a provider interface.
+- The default provider grants no premium entitlement. Paid access must be supplied by a future marketplace billing integration after purchase verification.
+- No fake checkout, local unlock switch, or client-side purchase claim is included. The billing provider and product identifiers must be connected before premium purchases can be offered.
