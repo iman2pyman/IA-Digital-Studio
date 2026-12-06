@@ -493,6 +493,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val brushEraser = remember(asset.uri) { mutableStateOf(false) }
     val brushColor = remember(asset.uri) { mutableStateOf("#FFFFFFFF") }
     val brushWidth = remember(asset.uri) { mutableStateOf(0.008f) }
+    val eraserWidth = remember(asset.uri) { mutableStateOf(0.018f) }
     val brushOpacity = remember(asset.uri) { mutableStateOf(1f) }
     val overlayInput = remember(asset.uri) { mutableStateOf("") }
     val brightness = remember(asset.uri) { mutableStateOf(savedProject.brightness) }
@@ -581,7 +582,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             brushView.setBrushState(
                 enabled = brushEnabled.value,
                 color = applyBrushOpacity(brushColor.value, brushOpacity.value),
-                strokeWidth = brushWidth.value,
+                strokeWidth = if (brushEraser.value) eraserWidth.value else brushWidth.value,
                 eraser = brushEraser.value,
                 imageWidth = image.drawable?.intrinsicWidth ?: 0,
                 imageHeight = image.drawable?.intrinsicHeight ?: 0,
@@ -624,6 +625,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = if (brushEraser.value) Color(0xFFB05A67) else StudioSurface),
                 modifier = Modifier.weight(1f)
             ) { Text(if (brushEraser.value) "Eraser ON" else "Eraser") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 enabled = brushStrokes.isNotEmpty(),
                 onClick = { brushStrokes.removeAt(brushStrokes.lastIndex) },
@@ -633,7 +636,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 enabled = brushStrokes.isNotEmpty(),
                 onClick = { brushStrokes.clear() },
                 modifier = Modifier.weight(1f)
-            ) { Text("Clear") }
+            ) { Text("Clear all") }
         }
         Text("Brush color", color = Color.White, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -646,9 +649,19 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 ) { Text(if (brushColor.value == color) "✓" else " ") }
             }
         }
-        Text("Brush size", color = Color.White, fontSize = 12.sp)
-        Slider(value = brushWidth.value, onValueChange = { brushWidth.value = it }, valueRange = 0.002f..0.03f)
-        Text("Brush opacity · ${(brushOpacity.value * 100f).toInt()}%", color = Color.White, fontSize = 12.sp)
+        Text(
+            if (brushEraser.value) "Eraser size" else "Brush size",
+            color = Color.White,
+            fontSize = 12.sp
+        )
+        Slider(
+            value = if (brushEraser.value) eraserWidth.value else brushWidth.value,
+            onValueChange = { if (brushEraser.value) eraserWidth.value = it else brushWidth.value = it },
+            valueRange = 0.002f..0.05f
+        )
+        if (!brushEraser.value) {
+            Text("Brush opacity · ${(brushOpacity.value * 100f).toInt()}%", color = Color.White, fontSize = 12.sp)
+        }
         Slider(value = brushOpacity.value, onValueChange = { brushOpacity.value = it }, valueRange = 0.05f..1f)
         Text("Draw directly over the preview. Turn drawing off to use the editor controls.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
         Text("Text & sticker layers", color = StudioCyan, fontWeight = FontWeight.Bold)
