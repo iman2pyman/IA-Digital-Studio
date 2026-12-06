@@ -22,6 +22,8 @@ internal data class PhotoEditProject(
     val exposure: Float = 0f,
     val rotation: Float = 0f,
     val cropRatio: Float = 0f,
+    val cropOffsetX: Float = 0f,
+    val cropOffsetY: Float = 0f,
     val filterPreset: String = "Original",
     val flipHorizontal: Boolean = false,
     val flipVertical: Boolean = false,
@@ -52,6 +54,8 @@ internal object PhotoEditProjectStore {
                 exposure = json.optDouble("exposure", 0.0).toFloat(),
                 rotation = json.optDouble("rotation", 0.0).toFloat(),
                 cropRatio = json.optDouble("cropRatio", 0.0).toFloat(),
+                cropOffsetX = json.optDouble("cropOffsetX", 0.0).toFloat(),
+                cropOffsetY = json.optDouble("cropOffsetY", 0.0).toFloat(),
                 filterPreset = json.optString("filterPreset", "Original"),
                 flipHorizontal = json.optBoolean("flipHorizontal", false),
                 flipVertical = json.optBoolean("flipVertical", false),
@@ -84,6 +88,8 @@ internal object PhotoEditProjectStore {
             put("exposure", safe.exposure)
             put("rotation", safe.rotation)
             put("cropRatio", safe.cropRatio)
+            put("cropOffsetX", safe.cropOffsetX)
+            put("cropOffsetY", safe.cropOffsetY)
             put("filterPreset", safe.filterPreset)
             put("flipHorizontal", safe.flipHorizontal)
             put("flipVertical", safe.flipVertical)
@@ -110,6 +116,8 @@ internal object PhotoEditProjectStore {
         exposure = exposure.coerceIn(-3f, 3f),
         rotation = rotation.coerceIn(-360f, 360f),
         cropRatio = cropRatio.coerceIn(0f, 4f),
+        cropOffsetX = cropOffsetX.coerceIn(-1f, 1f),
+        cropOffsetY = cropOffsetY.coerceIn(-1f, 1f),
         filterPreset = filterPreset.takeIf {
             it in setOf("Original", "Mono", "Warm", "Cool", "Vintage", "Fade", "Vivid")
         } ?: "Original",
