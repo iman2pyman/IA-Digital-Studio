@@ -453,6 +453,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val saturation = remember { mutableStateOf(1f) }
     val temperature = remember { mutableStateOf(0f) }
     val tint = remember { mutableStateOf(0f) }
+    val exportFormat = remember { mutableStateOf("JPEG") }
+    val jpegQuality = remember { mutableStateOf(95f) }
     val rotation = remember { mutableStateOf(0f) }
     val cropRatio = remember { mutableStateOf(0f) }
     val filterPreset = remember { mutableStateOf("Original") }
@@ -503,6 +505,15 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Slider(value = temperature.value, onValueChange = { temperature.value = it }, valueRange = -100f..100f)
         Text("Tint", color = Color.White)
         Slider(value = tint.value, onValueChange = { tint.value = it }, valueRange = -100f..100f)
+        Text("Export format", color = Color.White, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { exportFormat.value = "JPEG" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (exportFormat.value == "JPEG") StudioViolet else StudioSurface)) { Text("JPEG") }
+            Button(onClick = { exportFormat.value = "PNG" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (exportFormat.value == "PNG") StudioViolet else StudioSurface)) { Text("PNG · transparency") }
+        }
+        if (exportFormat.value == "JPEG") {
+            Text("JPEG quality: ${jpegQuality.value.toInt()}%", color = Color.White)
+            Slider(value = jpegQuality.value, onValueChange = { jpegQuality.value = it }, valueRange = 60f..100f)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { rotation.value = (rotation.value + 90f) % 360f }, modifier = Modifier.weight(1f)) { Text("Rotate 90°") }
             Button(onClick = { brightness.value = 0f; contrast.value = 1f; saturation.value = 1f; temperature.value = 0f; tint.value = 0f; rotation.value = 0f; cropRatio.value = 0f; filterPreset.value = "Original"; flipHorizontal.value = false; flipVertical.value = false }, modifier = Modifier.weight(1f)) { Text("Reset") }
@@ -510,7 +521,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, exportFormat.value, jpegQuality.value.toInt()) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed"
             }
@@ -546,7 +557,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, exportFormat: String, jpegQuality: Int): Boolean {
     val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
     var rotated: android.graphics.Bitmap = source
     if (rotation % 360f != 0f || flipHorizontal || flipVertical) {
@@ -573,14 +584,17 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { colorFilter = android.graphics.ColorMatrixColorFilter(editorMatrix(brightness, contrast, saturation, preset, temperature, tint)) }
     android.graphics.Canvas(output).drawBitmap(cropped, 0f, 0f, paint)
     val values = android.content.ContentValues().apply {
-        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + ".jpg")
-        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "IA_Studio_" + System.currentTimeMillis() + if (exportFormat == "PNG") ".png" else ".jpg")
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE, if (exportFormat == "PNG") "image/png" else "image/jpeg")
         put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/IA Digital Studio")
         put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
     }
     return try {
         val target = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-        val written = context.contentResolver.openOutputStream(target)?.use { output.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) } ?: false
+        val written = context.contentResolver.openOutputStream(target)?.use { stream ->
+            if (exportFormat == "PNG") output.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+            else output.compress(android.graphics.Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(60, 100), stream)
+        } ?: false
         if (written) { values.clear(); values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0); context.contentResolver.update(target, values, null, null); true }
         else { context.contentResolver.delete(target, null, null); false }
     } catch (_: Exception) { false } finally {
