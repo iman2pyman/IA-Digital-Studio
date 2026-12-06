@@ -714,8 +714,8 @@ private class TonePreviewImageView(context: Context, uri: Uri) : ImageView(conte
         val toned = applyShadowHighlightTone(cropped, shadows, highlights)
         val output = applyVibrance(toned, vibrance)
         if (toned !== cropped && toned !== output && !toned.isRecycled) toned.recycle()
-        if (cropped !== transformed && !cropped.isRecycled) cropped.recycle()
-        if (transformed !== source && !transformed.isRecycled) transformed.recycle()
+        if (cropped !== transformed && cropped !== output && !cropped.isRecycled) cropped.recycle()
+        if (transformed !== source && transformed !== output && !transformed.isRecycled) transformed.recycle()
         val previous = rendered
         setImageBitmap(output)
         rendered = output.takeIf { it !== source }
