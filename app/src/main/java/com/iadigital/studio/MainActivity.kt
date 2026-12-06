@@ -894,7 +894,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         val availableHeap = (runtime.maxMemory() - usedHeap).coerceAtLeast(0L)
         // Reserve headroom for source, transform, tone-map, and encoder buffers.
         val estimatedPeakBytes = pixelCount * 14L
-        if (estimatedPeakBytes > availableHeap * 0.80f) return false
+        if (estimatedPeakBytes > (availableHeap / 5L) * 4L) return false
         val source = context.contentResolver.openInputStream(uri)?.use {
             android.graphics.BitmapFactory.decodeStream(it)
         } ?: return false
