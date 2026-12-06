@@ -24,12 +24,15 @@ app/
     AndroidManifest.xml
 ```
 
-## Build
+## Verification (no APK generation during development)
+
 Open the project in Android Studio (Koala or newer) and sync Gradle. The project uses Android Gradle Plugin 8.7.3, Kotlin 2.0.21, and Compose Material 3.
 
-For a local debug build:
+The GitHub Actions workflow runs unit tests and Android lint only. It deliberately does not run `assembleDebug`, create APK files, or upload APK artifacts. APK generation is deferred until the project is complete and the user explicitly authorizes the final build.
+
+For local verification:
 ```bash
-gradle assembleDebug
+gradle testDebugUnitTest lintDebug
 ```
 
 ## Implemented editing capabilities
@@ -76,7 +79,6 @@ Timeline project settings now include 16:9, 9:16, and 1:1 canvas presets, 24/30/
 - Trim starts are aligned forward to the next video keyframe, so the exported in/out points can differ slightly from the requested positions.
 - Stream-copy preserves the source resolution and frame rate. The timeline's canvas and FPS selections are currently saved as project metadata and do not rescale or re-encode output.
 - Export is written to the device's Movies/IA Digital Studio collection.
-
 
 ## Freemium entitlement foundation
 - A centralized feature catalog separates free editing from premium capabilities.
