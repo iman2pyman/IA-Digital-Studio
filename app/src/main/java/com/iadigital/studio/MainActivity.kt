@@ -2318,7 +2318,7 @@ private fun drawPhotoLayerStack(
                 }
                 textPaint.textAlign = android.graphics.Paint.Align.LEFT
                 textPaint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
-                textPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind)
+                textPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind, item.textStyle)
                 val paragraphAlignment = when (item.textAlignment) {
                     "LEFT" -> android.text.Layout.Alignment.ALIGN_NORMAL
                     "RIGHT" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
