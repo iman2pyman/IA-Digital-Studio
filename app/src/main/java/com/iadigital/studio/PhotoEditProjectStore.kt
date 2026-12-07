@@ -411,17 +411,18 @@ internal fun normalizePhotoTextShadowStrength(value: Float): Float =
     (if (value.isFinite()) value else 1f).coerceIn(0f, 1f)
 
 
-internal fun normalizePhotoTextFontFamily(value: String): String = when (value.trim().uppercase()) {
-    "VAZIRMATN" -> "VAZIRMATN"
-    "NOTO_SANS_ARABIC" -> "NOTO_SANS_ARABIC"
-    "NOTO_NASKH_ARABIC" -> "NOTO_NASKH_ARABIC"
-    "LALEZAR" -> "LALEZAR"
-    "MARKAZI_TEXT" -> "MARKAZI_TEXT"
-    "SERIF" -> "SERIF"
-    "MONOSPACE" -> "MONOSPACE"
-    "CURSIVE" -> "CURSIVE"
-    else -> "SANS"
-}
+internal fun normalizePhotoTextFontFamily(value: String): String =
+    when (value.trim().uppercase().replace('-', '_').replace(' ', '_')) {
+        "VAZIRMATN", "VAZIR_MATN" -> "VAZIRMATN"
+        "NOTO_SANS_ARABIC", "NOTOSANSARABIC" -> "NOTO_SANS_ARABIC"
+        "NOTO_NASKH_ARABIC", "NOTONASKHARABIC" -> "NOTO_NASKH_ARABIC"
+        "LALEZAR" -> "LALEZAR"
+        "MARKAZI_TEXT", "MARKAZITEXT" -> "MARKAZI_TEXT"
+        "SERIF" -> "SERIF"
+        "MONOSPACE", "MONO" -> "MONOSPACE"
+        "CURSIVE" -> "CURSIVE"
+        else -> "SANS"
+    }
 
 /** Bundled font asset used by both the on-screen preview and image export. */
 internal fun photoTextFontAssetPath(value: String): String? = when (normalizePhotoTextFontFamily(value)) {
@@ -444,7 +445,7 @@ internal fun photoTextFallbackTypefaceFamily(value: String, kind: String): Strin
 
 
 /** Normalizes persisted text emphasis without changing legacy bold rendering. */
-internal fun normalizePhotoTextStyle(value: String): String = when (value.uppercase()) {
+internal fun normalizePhotoTextStyle(value: String): String = when (value.trim().uppercase()) {
     "NORMAL", "BOLD", "ITALIC", "BOLD_ITALIC" -> value.uppercase()
     else -> "BOLD"
 }
