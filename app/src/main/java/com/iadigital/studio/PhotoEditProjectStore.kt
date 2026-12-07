@@ -37,7 +37,8 @@ internal data class PhotoOverlayLayer(
     val backgroundCornerRadius: Float = 0.22f,
     val lineSpacing: Float = 0f,
     val visible: Boolean = true,
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    val groupId: String? = null
 )
 
 internal data class PhotoBrushStroke(
@@ -47,7 +48,8 @@ internal data class PhotoBrushStroke(
     val isEraser: Boolean = false,
     val visible: Boolean = true,
     val id: String = java.util.UUID.randomUUID().toString(),
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    val groupId: String? = null
 )
 
 internal data class PhotoShapeLayer(
@@ -61,7 +63,8 @@ internal data class PhotoShapeLayer(
     val visible: Boolean = true,
     val id: String = java.util.UUID.randomUUID().toString(),
     val locked: Boolean = false,
-    val rotation: Float = 0f
+    val rotation: Float = 0f,
+    val groupId: String? = null
 )
 
 internal data class PhotoEditProject(
@@ -137,7 +140,8 @@ internal object PhotoEditProjectStore {
                             isEraser = item.optBoolean("isEraser", false),
                             visible = item.optBoolean("visible", true),
                             id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
-                            locked = item.optBoolean("locked", false)
+                            locked = item.optBoolean("locked", false),
+                            groupId = item.optString("groupId").takeIf { it.isNotBlank() }
                         )
                     }
                 }.orEmpty(),
@@ -155,7 +159,8 @@ internal object PhotoEditProjectStore {
                             visible = item.optBoolean("visible", true),
                             id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
                             locked = item.optBoolean("locked", false),
-                            rotation = item.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f)
+                            rotation = item.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f),
+                            groupId = item.optString("groupId").takeIf { it.isNotBlank() }
                         )
                     }
                 }.orEmpty(),
@@ -190,7 +195,8 @@ internal object PhotoEditProjectStore {
                             backgroundCornerRadius = item.optDouble("backgroundCornerRadius", 0.22).toFloat(),
                             lineSpacing = item.optDouble("lineSpacing", 0.0).toFloat(),
                             visible = item.optBoolean("visible", true),
-                            locked = item.optBoolean("locked", false)
+                            locked = item.optBoolean("locked", false),
+                            groupId = item.optString("groupId").takeIf { it.isNotBlank() }
                         )
                     }
                 }.orEmpty(),
@@ -243,6 +249,7 @@ internal object PhotoEditProjectStore {
                         put("visible", stroke.visible)
                         put("id", stroke.id)
                         put("locked", stroke.locked)
+                        stroke.groupId?.let { put("groupId", it) }
                     })
                 }
             })
@@ -260,6 +267,7 @@ internal object PhotoEditProjectStore {
                         put("id", shape.id)
                         put("locked", shape.locked)
                         put("rotation", shape.rotation.coerceIn(-180f, 180f))
+                        shape.groupId?.let { put("groupId", it) }
                     })
                 }
             })
@@ -297,6 +305,7 @@ internal object PhotoEditProjectStore {
                         put("lineSpacing", layer.lineSpacing)
                         put("visible", layer.visible)
                         put("locked", layer.locked)
+                        layer.groupId?.let { put("groupId", it) }
                     })
                 }
             })
