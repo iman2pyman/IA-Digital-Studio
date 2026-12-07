@@ -1530,6 +1530,42 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
+                    enabled = selectedLayerKey.value != null && layerOrder.size < 240 &&
+                        (selectedOverlayIndex >= 0 && overlays.size < 40 ||
+                         selectedShapeIndex >= 0 && photoShapes.size < 100 ||
+                         selectedStrokeIndex >= 0 && brushStrokes.size < 100),
+                    onClick = {
+                        val newId = java.util.UUID.randomUUID().toString()
+                        when {
+                            selectedOverlayIndex >= 0 -> {
+                                val duplicate = PhotoLayerOperations.duplicateOverlay(overlays[selectedOverlayIndex], newId)
+                                overlays.add(duplicate)
+                                val newKey = "overlay:$newId"
+                                layerOrder.add(newKey)
+                                selectedLayerKey.value = newKey
+                                selectedOverlayId.value = newId
+                            }
+                            selectedShapeIndex >= 0 -> {
+                                val duplicate = PhotoLayerOperations.duplicateShape(photoShapes[selectedShapeIndex], newId)
+                                photoShapes.add(duplicate)
+                                val newKey = "shape:$newId"
+                                layerOrder.add(newKey)
+                                selectedLayerKey.value = newKey
+                                selectedOverlayId.value = null
+                            }
+                            selectedStrokeIndex >= 0 -> {
+                                val duplicate = PhotoLayerOperations.duplicateStroke(brushStrokes[selectedStrokeIndex], newId)
+                                brushStrokes.add(duplicate)
+                                val newKey = "stroke:$newId"
+                                layerOrder.add(newKey)
+                                selectedLayerKey.value = newKey
+                                selectedOverlayId.value = null
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Duplicate selected") }
+                Button(
                     enabled = layerOrder.indexOf(selectedLayerKey.value.orEmpty()) > 0,
                     onClick = {
                         val stackIndex = layerOrder.indexOf(selectedLayerKey.value.orEmpty())
