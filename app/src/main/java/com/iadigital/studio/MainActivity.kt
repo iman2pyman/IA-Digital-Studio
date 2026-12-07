@@ -511,6 +511,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val selectedLayerKey = remember(asset.uri) {
         mutableStateOf(savedProject.overlays.lastOrNull()?.id?.let { "overlay:$it" })
     }
+    val selectedLayerKeys = remember(asset.uri) { mutableStateOf<Set<String>>(emptySet()) }
     val layerOrder = remember(asset.uri) {
         mutableStateListOf<String>().apply {
             // Keep the saved bottom-to-top order, but discard stale/duplicate keys
@@ -1591,6 +1592,43 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         }
         Text("Global layer stack · bottom to top", color = StudioCyan, fontWeight = FontWeight.Bold)
         Text("Move any text, sticker, shape or brush stroke across layer types.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { selectedLayerKeys.value = PhotoLayerSelection.selectAll(layerOrder.toList()) },
+                enabled = layerOrder.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) { Text("Select all") }
+            Button(
+                onClick = { selectedLayerKeys.value = emptySet() },
+                enabled = selectedLayerKeys.value.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) { Text("Clear") }
+            Button(
+                onClick = {
+                    val lockedKeys = buildSet {
+                        overlays.filter { it.locked }.forEach { add("overlay:${it.id}") }
+                        photoShapes.filter { it.locked }.forEach { add("shape:${it.id}") }
+                        brushStrokes.filter { it.locked }.forEach { add("stroke:${it.id}") }
+                    }
+                    val deletable = PhotoLayerSelection.unlockedOnly(selectedLayerKeys.value, lockedKeys)
+                    overlays.removeAll { "overlay:${it.id}" in deletable }
+                    photoShapes.removeAll { "shape:${it.id}" in deletable }
+                    brushStrokes.removeAll { "stroke:${it.id}" in deletable }
+                    layerOrder.removeAll { it in deletable }
+                    if (selectedLayerKey.value in deletable) {
+                        selectedLayerKey.value = null
+                        selectedOverlayId.value = null
+                    }
+                    selectedLayerKeys.value = emptySet()
+                },
+                enabled = selectedLayerKeys.value.isNotEmpty(),
+                modifier = Modifier.weight(1.2f)
+            ) { Text("Delete unlocked") }
+        }
+        Text(
+            "${selectedLayerKeys.value.size} layer(s) selected · locked layers are protected",
+            color = Color(0xFFAAA9BD), fontSize = 10.sp
+        )
         layerOrder.forEachIndexed { orderIndex, key ->
             val label = when {
                 key.startsWith("overlay:") -> overlays.firstOrNull { "overlay:${it.id}" == key }?.let {
@@ -1613,13 +1651,16 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     key.startsWith("shape:") -> photoShapes.firstOrNull { "shape:${it.id}" == key }?.locked ?: false
                     else -> brushStrokes.firstOrNull { "stroke:${it.id}" == key }?.locked ?: false
                 }
-                Row(Modifier.fillMaxWidth().background(if (selectedLayerKey.value == key) Color(0xFF30264A) else StudioSurface, RoundedCornerShape(10.dp)).padding(8.dp),
+                Row(Modifier.fillMaxWidth().background(if (selectedLayerKey.value == key || key in selectedLayerKeys.value) Color(0xFF30264A) else StudioSurface, RoundedCornerShape(10.dp)).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("${orderIndex + 1}. $label", color = if (layerVisible) Color.White else Color(0xFF888899), fontSize = 12.sp)
                         Text(listOf(if (layerVisible) "Visible" else "Hidden", if (layerLocked) "Locked" else "Unlocked").joinToString(" · "),
                             color = Color(0xFFAAA9BD), fontSize = 10.sp)
                     }
+                    Button(onClick = {
+                        selectedLayerKeys.value = PhotoLayerSelection.toggle(selectedLayerKeys.value, key)
+                    }) { Text(if (key in selectedLayerKeys.value) "Picked" else "Pick") }
                     Button(onClick = {
                         selectedLayerKey.value = key
                         selectedOverlayId.value = key.takeIf { it.startsWith("overlay:") }?.removePrefix("overlay:")
