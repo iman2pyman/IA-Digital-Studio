@@ -647,7 +647,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     this.rotation = layer.rotation
                     setTextColor(android.graphics.Color.parseColor(layer.color))
                     typeface = android.graphics.Typeface.create(
-                        if (layer.kind == "sticker") "sans-serif" else "sans-serif-medium",
+                        when (layer.fontFamily) {
+                            "SERIF" -> "serif"
+                            "MONOSPACE" -> "monospace"
+                            "CURSIVE" -> "cursive"
+                            else -> if (layer.kind == "sticker") "sans-serif" else "sans-serif-medium"
+                        },
                         android.graphics.Typeface.BOLD
                     )
                     setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
@@ -899,6 +904,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         Text("Opacity · ${(layer.opacity * 100f).toInt()}%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Slider(value = layer.opacity, onValueChange = { overlays[index] = layer.copy(opacity = it) }, valueRange = 0f..1f)
                         if (layer.kind == "text") {
+                            Text("Font family", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("SANS" to "Sans", "SERIF" to "Serif", "MONOSPACE" to "Mono", "CURSIVE" to "Cursive").forEach { (family, label) ->
+                                    Button(onClick = { overlays[index] = layer.copy(fontFamily = family) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)) { Text(label, fontSize = 10.sp) }
+                                }
+                            }
                             Text("Text outline · " + (layer.outlineWidth * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Slider(value = layer.outlineWidth, onValueChange = { overlays[index] = layer.copy(outlineWidth = it) }, valueRange = 0f..0.18f)
                             Text("Shadow strength · " + (layer.shadowStrength * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
@@ -1647,7 +1658,15 @@ private class PhotoBrushView(context: Context) : View(context) {
                     }
                     layerPaint.textAlign = android.graphics.Paint.Align.CENTER
                     layerPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
-                    layerPaint.typeface = android.graphics.Typeface.create(if (item.kind == "sticker") "sans-serif" else "sans-serif-medium", android.graphics.Typeface.BOLD)
+                    layerPaint.typeface = android.graphics.Typeface.create(
+                        when (item.fontFamily) {
+                            "SERIF" -> "serif"
+                            "MONOSPACE" -> "monospace"
+                            "CURSIVE" -> "cursive"
+                            else -> if (item.kind == "sticker") "sans-serif" else "sans-serif-medium"
+                        },
+                        android.graphics.Typeface.BOLD
+                    )
                     val metrics = layerPaint.fontMetrics
                     val centerX = rect.left + item.x.coerceIn(0f, 1f) * rect.width()
                     val centerY = rect.top + item.y.coerceIn(0f, 1f) * rect.height()
@@ -1960,7 +1979,12 @@ private fun drawPhotoLayerStack(
                 paint.textAlign = android.graphics.Paint.Align.CENTER
                 paint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
                 paint.typeface = android.graphics.Typeface.create(
-                    if (item.kind == "sticker") "sans-serif" else "sans-serif-medium",
+                    when (item.fontFamily) {
+                        "SERIF" -> "serif"
+                        "MONOSPACE" -> "monospace"
+                        "CURSIVE" -> "cursive"
+                        else -> if (item.kind == "sticker") "sans-serif" else "sans-serif-medium"
+                    },
                     android.graphics.Typeface.BOLD
                 )
                 val metrics = paint.fontMetrics
