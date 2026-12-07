@@ -20,4 +20,13 @@ class PhotoTextStyleTest {
         assertEquals(1f, normalizePhotoTextShadowStrength(2f))
         assertEquals(0.4f, normalizePhotoTextShadowStrength(0.4f))
     }
+    @Test
+    fun textStyleAcceptsSupportedWeightsAndFallsBackSafely() {
+        assertEquals("NORMAL", normalizePhotoTextStyle("normal"))
+        assertEquals("BOLD", normalizePhotoTextStyle("BOLD"))
+        assertEquals("ITALIC", normalizePhotoTextStyle("italic"))
+        assertEquals("BOLD_ITALIC", normalizePhotoTextStyle("bold_italic"))
+        assertEquals("BOLD", normalizePhotoTextStyle("unknown"))
+    }
+
 }
