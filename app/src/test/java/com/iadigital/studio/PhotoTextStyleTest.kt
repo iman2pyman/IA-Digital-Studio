@@ -29,4 +29,20 @@ class PhotoTextStyleTest {
         assertEquals("BOLD", normalizePhotoTextStyle("unknown"))
     }
 
+    @Test
+    fun backgroundPaddingIsClampedAndNonFiniteValuesUseDefault() {
+        assertEquals(0.18f, normalizePhotoTextBackgroundPadding(Float.NaN))
+        assertEquals(0f, normalizePhotoTextBackgroundPadding(-1f))
+        assertEquals(0.8f, normalizePhotoTextBackgroundPadding(1f))
+        assertEquals(0.35f, normalizePhotoTextBackgroundPadding(0.35f))
+    }
+
+    @Test
+    fun backgroundCornerRadiusIsClampedAndNonFiniteValuesUseDefault() {
+        assertEquals(0.22f, normalizePhotoTextBackgroundCornerRadius(Float.POSITIVE_INFINITY))
+        assertEquals(0f, normalizePhotoTextBackgroundCornerRadius(-0.2f))
+        assertEquals(1f, normalizePhotoTextBackgroundCornerRadius(1.5f))
+        assertEquals(0.6f, normalizePhotoTextBackgroundCornerRadius(0.6f))
+    }
+
 }
