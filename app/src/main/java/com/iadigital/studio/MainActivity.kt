@@ -1043,7 +1043,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList()) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList(), layerOrder.toList()) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed · check image size, format, and available memory"
             }
@@ -1282,7 +1282,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList()): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList(), layerOrder: List<String> = emptyList()): Boolean {
     return try {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
@@ -1335,9 +1335,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val toned = applyVibrance(shadowAdjusted, vibrance)
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
-    drawPhotoBrushStrokes(android.graphics.Canvas(toned), toned.width, toned.height, brushStrokes)
-    drawPhotoShapes(android.graphics.Canvas(toned), toned.width, toned.height, shapes)
-    drawPhotoOverlays(android.graphics.Canvas(toned), toned.width, toned.height, overlays)
+    drawPhotoLayerStack(android.graphics.Canvas(toned), toned.width, toned.height, brushStrokes, shapes, overlays, layerOrder)
     var outputUri: Uri? = null
     var outputCommitted = false
     val values = android.content.ContentValues().apply {
@@ -1661,6 +1659,99 @@ private fun drawPhotoOverlays(
             .coerceIn(-metrics.ascent, height.toFloat() - metrics.descent)
         canvas.drawText(text, x, baseline, paint)
     }
+}
+
+/**
+ * Draws every annotation on one transparent layer in persisted bottom-to-top order.
+ * Eraser strokes clear annotation pixels only and never erase the source photograph.
+ */
+private fun drawPhotoLayerStack(
+    canvas: android.graphics.Canvas,
+    width: Int,
+    height: Int,
+    strokes: List<PhotoBrushStroke>,
+    shapes: List<PhotoShapeLayer>,
+    overlays: List<PhotoOverlayLayer>,
+    order: List<String>
+) {
+    if (width <= 0 || height <= 0) return
+    val strokeById = strokes.associateBy { "stroke:${it.id}" }
+    val shapeById = shapes.associateBy { "shape:${it.id}" }
+    val overlayById = overlays.associateBy { "overlay:${it.id}" }
+    val allKeys = order.filter { it in strokeById || it in shapeById || it in overlayById }.distinct() +
+        (strokes.map { "stroke:${it.id}" } + shapes.map { "shape:${it.id}" } + overlays.map { "overlay:${it.id}" })
+            .filterNot { it in order }
+    val layerSaveCount = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    allKeys.forEach { key ->
+        when {
+            strokeById.containsKey(key) -> {
+                val stroke = strokeById.getValue(key)
+                if (!stroke.visible || stroke.points.size < 4) return@forEach
+                paint.xfermode = if (stroke.isEraser) {
+                    android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+                } else null
+                paint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }
+                    .getOrDefault(android.graphics.Color.WHITE)
+                paint.strokeWidth = (minOf(width, height) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+                val path = android.graphics.Path().apply {
+                    moveTo(stroke.points[0] * width, stroke.points[1] * height)
+                    var index = 2
+                    while (index + 1 < stroke.points.size) {
+                        lineTo(stroke.points[index] * width, stroke.points[index + 1] * height)
+                        index += 2
+                    }
+                }
+                canvas.drawPath(path, paint)
+                paint.xfermode = null
+            }
+            shapeById.containsKey(key) -> {
+                val shape = shapeById.getValue(key)
+                if (!shape.visible) return@forEach
+                paint.xfermode = null
+                paint.color = runCatching { android.graphics.Color.parseColor(shape.color) }
+                    .getOrDefault(android.graphics.Color.WHITE)
+                paint.strokeWidth = (minOf(width, height) * shape.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+                val x1 = shape.startX.coerceIn(0f, 1f) * width
+                val y1 = shape.startY.coerceIn(0f, 1f) * height
+                val x2 = shape.endX.coerceIn(0f, 1f) * width
+                val y2 = shape.endY.coerceIn(0f, 1f) * height
+                val bounds = android.graphics.RectF(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2))
+                when (shape.kind) {
+                    "line" -> canvas.drawLine(x1, y1, x2, y2, paint)
+                    "rect" -> canvas.drawRect(bounds, paint)
+                    "ellipse" -> canvas.drawOval(bounds, paint)
+                }
+            }
+            overlayById.containsKey(key) -> {
+                val item = overlayById.getValue(key)
+                if (!item.visible || item.text.isBlank()) return@forEach
+                paint.xfermode = null
+                paint.style = android.graphics.Paint.Style.FILL
+                paint.color = runCatching { android.graphics.Color.parseColor(item.color) }
+                    .getOrDefault(android.graphics.Color.WHITE)
+                paint.textAlign = android.graphics.Paint.Align.CENTER
+                paint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
+                paint.typeface = android.graphics.Typeface.create(
+                    if (item.kind == "sticker") "sans-serif" else "sans-serif-medium",
+                    android.graphics.Typeface.BOLD
+                )
+                paint.setShadowLayer(paint.textSize * 0.12f, paint.textSize * 0.025f, paint.textSize * 0.04f, android.graphics.Color.BLACK)
+                val metrics = paint.fontMetrics
+                val baseline = (item.y.coerceIn(0f, 1f) * height - (metrics.ascent + metrics.descent) / 2f)
+                    .coerceIn(-metrics.ascent, height.toFloat() - metrics.descent)
+                canvas.drawText(item.text.take(120), item.x.coerceIn(0f, 1f) * width, baseline, paint)
+                paint.clearShadowLayer()
+                paint.style = android.graphics.Paint.Style.STROKE
+            }
+        }
+    }
+    paint.xfermode = null
+    canvas.restoreToCount(layerSaveCount)
 }
 
 @Composable
