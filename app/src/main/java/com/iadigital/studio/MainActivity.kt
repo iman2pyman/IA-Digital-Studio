@@ -647,8 +647,14 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     this.rotation = layer.rotation
                     setTextColor(android.graphics.Color.parseColor(layer.color))
                     typeface = resolvePhotoTypeface(frame.context, layer.fontFamily, layer.kind)
+                    gravity = when (layer.textAlignment) {
+                        "LEFT" -> android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.LEFT
+                        "RIGHT" -> android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.RIGHT
+                        else -> android.view.Gravity.CENTER
+                    }
+                    maxWidth = (frame.width * 0.84f).toInt().coerceAtLeast(1)
                     setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
-                    maxLines = 3
+                    maxLines = 4
                     setTextColor(android.graphics.Color.TRANSPARENT)
                     setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
                     isClickable = true
@@ -917,6 +923,16 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                         onClick = { overlays[index] = layer.copy(fontFamily = family) },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (layer.fontFamily == family) StudioViolet else StudioSurface)
+                                    ) { Text(label, fontSize = 10.sp) }
+                                }
+                            }
+                            Text("Paragraph alignment", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("LEFT" to "Left", "CENTER" to "Center", "RIGHT" to "Right").forEach { (alignment, label) ->
+                                    Button(
+                                        onClick = { overlays[index] = layer.copy(textAlignment = alignment) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (layer.textAlignment == alignment) StudioViolet else StudioSurface)
                                     ) { Text(label, fontSize = 10.sp) }
                                 }
                             }
@@ -1995,30 +2011,43 @@ private fun drawPhotoLayerStack(
                     "ADD" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
                     else -> null
                 }
-                paint.textAlign = android.graphics.Paint.Align.CENTER
+                paint.textAlign = android.graphics.Paint.Align.LEFT
                 paint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
                 paint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind)
-                val metrics = paint.fontMetrics
+                val paragraphAlignment = when (item.textAlignment) {
+                    "LEFT" -> android.text.Layout.Alignment.ALIGN_NORMAL
+                    "RIGHT" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
+                    else -> android.text.Layout.Alignment.ALIGN_CENTER
+                }
+                val layoutWidth = (width * 0.84f).toInt().coerceAtLeast(1)
+                val overlayText = item.text.take(120)
+                val textLayout = android.text.StaticLayout.Builder
+                    .obtain(overlayText, 0, overlayText.length, paint, layoutWidth)
+                    .setAlignment(paragraphAlignment)
+                    .setIncludePad(false)
+                    .setMaxLines(4)
+                    .build()
                 val centerX = item.x.coerceIn(0f, 1f) * width
                 val centerY = item.y.coerceIn(0f, 1f) * height
-                val baseline = (centerY - (metrics.ascent + metrics.descent) / 2f)
-                    .coerceIn(-metrics.ascent, height.toFloat() - metrics.descent)
+                val layoutTop = (centerY - textLayout.height / 2f)
+                    .coerceIn(0f, (height - textLayout.height).coerceAtLeast(0).toFloat())
                 val rotationSave = canvas.save()
                 canvas.rotate(item.rotation.coerceIn(-180f, 180f), centerX, centerY)
+                canvas.translate(centerX - layoutWidth / 2f, layoutTop)
                 if (item.kind == "text" && item.outlineWidth > 0f) {
                     paint.clearShadowLayer()
                     paint.style = android.graphics.Paint.Style.STROKE
                     paint.strokeJoin = android.graphics.Paint.Join.ROUND
                     paint.strokeWidth = paint.textSize * item.outlineWidth.coerceIn(0f, 0.18f)
                     paint.color = android.graphics.Color.BLACK
-                    canvas.drawText(item.text.take(120), centerX, baseline, paint)
+                    textLayout.draw(canvas)
                 }
                 paint.style = android.graphics.Paint.Style.FILL
                 paint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
                 paint.alpha = (android.graphics.Color.alpha(paint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
                 val shadowAlpha = (255f * item.shadowStrength.coerceIn(0f, 1f)).toInt()
                 if (shadowAlpha > 0) paint.setShadowLayer(paint.textSize * 0.12f, paint.textSize * 0.025f, paint.textSize * 0.04f, android.graphics.Color.argb(shadowAlpha, 0, 0, 0)) else paint.clearShadowLayer()
-                canvas.drawText(item.text.take(120), centerX, baseline, paint)
+                textLayout.draw(canvas)
                 canvas.restoreToCount(rotationSave)
                 paint.xfermode = null
                 paint.clearShadowLayer()
