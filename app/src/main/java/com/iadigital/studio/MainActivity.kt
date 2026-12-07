@@ -2337,6 +2337,28 @@ private class PhotoBrushView(context: Context) : View(context) {
                     shapeDragStarted = false
                     shapeResizeCorner = -1
                     shapeRotateStarted = false
+                    selectedStrokeAtDown = null
+                    strokeResizeCorner = -1
+                    strokeDragStarted = false
+                    val currentlySelectedStroke = selectedLayerKey?.takeIf { it.startsWith("stroke:") }
+                        ?.let { selectedKey -> strokes.firstOrNull { ("stroke:" + it.id) == selectedKey && it.visible && !it.locked && it.points.size >= 4 } }
+                    if (currentlySelectedStroke != null) {
+                        var minX = 1f; var minY = 1f; var maxX = 0f; var maxY = 0f
+                        var pointIndex = 0
+                        while (pointIndex + 1 < currentlySelectedStroke.points.size) {
+                            minX = minOf(minX, currentlySelectedStroke.points[pointIndex])
+                            maxX = maxOf(maxX, currentlySelectedStroke.points[pointIndex])
+                            minY = minOf(minY, currentlySelectedStroke.points[pointIndex + 1])
+                            maxY = maxOf(maxY, currentlySelectedStroke.points[pointIndex + 1])
+                            pointIndex += 2
+                        }
+                        val corners = listOf(minX to minY, maxX to minY, minX to maxY, maxX to maxY)
+                        val handleTolerance = (resources.displayMetrics.density * 18f / minOf(rect.width(), rect.height()).coerceAtLeast(1f)).coerceAtLeast(0.018f)
+                        strokeResizeCorner = corners.indexOfFirst { (x, y) ->
+                            kotlin.math.hypot(selectionTouchX - x, selectionTouchY - y) <= handleTolerance
+                        }
+                        selectedStrokeAtDown = currentlySelectedStroke
+                    }
                     val currentlySelectedShape = selectedLayerKey?.takeIf { it.startsWith("shape:") }
                         ?.let { selectedKey -> shapes.firstOrNull { ("shape:" + it.id) == selectedKey && it.visible && !it.locked } }
                     if (currentlySelectedShape != null) {
@@ -2373,7 +2395,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                             if (shapeResizeCorner >= 0) selectedShapeAtDown = currentlySelectedShape
                         }
                     }
-                    if (selectedShapeAtDown == null) {
+                    if (selectedShapeAtDown == null && selectedStrokeAtDown == null) {
                         val key = hitTestLayer(selectionTouchX, selectionTouchY, rect)
                         selectedShapeAtDown = key?.takeIf { it.startsWith("shape:") }
                             ?.let { shapeKey -> shapes.firstOrNull { ("shape:" + it.id) == shapeKey && it.visible && !it.locked } }
@@ -2447,9 +2469,75 @@ private class PhotoBrushView(context: Context) : View(context) {
                             invalidate()
                         }
                         return true
+                    } else if (selectedStrokeAtDown != null) {
+                        val originalStroke = selectedStrokeAtDown!!
+                        val dxPx = event.rawX - selectionDownRawX
+                        val dyPx = event.rawY - selectionDownRawY
+                        val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                        if (!strokeDragStarted && dxPx * dxPx + dyPx * dyPx >= slop * slop) strokeDragStarted = true
+                        if (strokeDragStarted) {
+                            val points = originalStroke.points
+                            var minX = 1f; var minY = 1f; var maxX = 0f; var maxY = 0f
+                            var pointIndex = 0
+                            while (pointIndex + 1 < points.size) {
+                                minX = minOf(minX, points[pointIndex]); maxX = maxOf(maxX, points[pointIndex])
+                                minY = minOf(minY, points[pointIndex + 1]); maxY = maxOf(maxY, points[pointIndex + 1])
+                                pointIndex += 2
+                            }
+                            val pointerX = normalizedX(event.x)
+                            val pointerY = normalizedY(event.y)
+                            val transformed = points.toMutableList()
+                            if (strokeResizeCorner >= 0) {
+                                val opposite = when (strokeResizeCorner) {
+                                    0 -> maxX to maxY
+                                    1 -> minX to maxY
+                                    2 -> maxX to minY
+                                    else -> minX to minY
+                                }
+                                val movingX = if (kotlin.math.abs(pointerX - opposite.first) < 0.008f)
+                                    opposite.first + if (pointerX < opposite.first) -0.008f else 0.008f else pointerX
+                                val movingY = if (kotlin.math.abs(pointerY - opposite.second) < 0.008f)
+                                    opposite.second + if (pointerY < opposite.second) -0.008f else 0.008f else pointerY
+                                val targetLeft = minOf(opposite.first, movingX)
+                                val targetRight = maxOf(opposite.first, movingX)
+                                val targetTop = minOf(opposite.second, movingY)
+                                val targetBottom = maxOf(opposite.second, movingY)
+                                val sourceWidth = (maxX - minX).coerceAtLeast(0.0001f)
+                                val sourceHeight = (maxY - minY).coerceAtLeast(0.0001f)
+                                var index = 0
+                                while (index + 1 < transformed.size) {
+                                    val tx = (transformed[index] - minX) / sourceWidth
+                                    val ty = (transformed[index + 1] - minY) / sourceHeight
+                                    transformed[index] = (targetLeft + tx * (targetRight - targetLeft)).coerceIn(0f, 1f)
+                                    transformed[index + 1] = (targetTop + ty * (targetBottom - targetTop)).coerceIn(0f, 1f)
+                                    index += 2
+                                }
+                            } else {
+                                val dx = (dxPx / rect.width()).coerceIn(-minX, 1f - maxX)
+                                val dy = (dyPx / rect.height()).coerceIn(-minY, 1f - maxY)
+                                var index = 0
+                                while (index + 1 < transformed.size) {
+                                    transformed[index] = (transformed[index] + dx).coerceIn(0f, 1f)
+                                    transformed[index + 1] = (transformed[index + 1] + dy).coerceIn(0f, 1f)
+                                    index += 2
+                                }
+                            }
+                            onStrokeUpdated(originalStroke.copy(points = transformed))
+                            invalidate()
+                        }
+                        return true
                     }
                 }
                 android.view.MotionEvent.ACTION_UP -> {
+                    if (selectedStrokeAtDown != null) {
+                        if (!strokeDragStarted) onLayerSelected("stroke:" + selectedStrokeAtDown!!.id)
+                        selectedStrokeAtDown = null
+                        strokeResizeCorner = -1
+                        strokeDragStarted = false
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        invalidate()
+                        return true
+                    }
                     if (selectedShapeAtDown != null) {
                         if (!shapeDragStarted) onLayerSelected("shape:" + selectedShapeAtDown!!.id)
                         selectedShapeAtDown = null
@@ -2468,6 +2556,9 @@ private class PhotoBrushView(context: Context) : View(context) {
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
                     selectedShapeAtDown = null
+                    selectedStrokeAtDown = null
+                    strokeResizeCorner = -1
+                    strokeDragStarted = false
                     shapeResizeCorner = -1
                     shapeRotateStarted = false
                     shapeDragStarted = false
