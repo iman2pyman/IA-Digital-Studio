@@ -593,15 +593,55 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val flipHorizontal = remember(asset.uri) { mutableStateOf(savedProject.flipHorizontal) }
     val flipVertical = remember(asset.uri) { mutableStateOf(savedProject.flipVertical) }
     val status = remember(asset.uri) { mutableStateOf("Edits are saved automatically. Original image remains unchanged.") }
+    val photoHistory = remember(asset.uri) { PhotoEditHistory(savedProject) }
+    val historyRevision = remember(asset.uri) { mutableStateOf(0) }
+    val applyHistorySnapshot: (PhotoEditProject) -> Unit = { snapshot ->
+        brightness.value = snapshot.brightness
+        contrast.value = snapshot.contrast
+        saturation.value = snapshot.saturation
+        temperature.value = snapshot.temperature
+        tint.value = snapshot.tint
+        hue.value = snapshot.hue
+        vignette.value = snapshot.vignette
+        shadows.value = snapshot.shadows
+        highlights.value = snapshot.highlights
+        vibrance.value = snapshot.vibrance
+        exposure.value = snapshot.exposure
+        rotation.value = snapshot.rotation
+        cropRatio.value = snapshot.cropRatio
+        cropOffsetX.value = snapshot.cropOffsetX
+        cropOffsetY.value = snapshot.cropOffsetY
+        filterPreset.value = snapshot.filterPreset
+        flipHorizontal.value = snapshot.flipHorizontal
+        flipVertical.value = snapshot.flipVertical
+        exportFormat.value = snapshot.exportFormat
+        jpegQuality.value = snapshot.jpegQuality
+        overlays.clear()
+        overlays.addAll(snapshot.overlays)
+        brushStrokes.clear()
+        brushStrokes.addAll(snapshot.brushStrokes)
+        photoShapes.clear()
+        photoShapes.addAll(snapshot.shapes)
+        layerOrder.clear()
+        layerOrder.addAll(snapshot.layerOrder)
+        val restoredSelection = layerOrder.asReversed().firstOrNull { key ->
+            when {
+                key.startsWith("overlay:") -> overlays.any { "overlay:${it.id}" == key && it.visible && !it.locked }
+                key.startsWith("shape:") -> photoShapes.any { "shape:${it.id}" == key && it.visible && !it.locked }
+                key.startsWith("stroke:") -> brushStrokes.any { "stroke:${it.id}" == key && it.visible && !it.locked }
+                else -> false
+            }
+        }
+        selectedLayerKey.value = restoredSelection
+        selectedOverlayId.value = restoredSelection?.takeIf { it.startsWith("overlay:") }?.removePrefix("overlay:")
+    }
     LaunchedEffect(
         asset.uri, brightness.value, contrast.value, saturation.value,
         temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, vibrance.value, exposure.value,
         rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value,
         flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList(), layerOrder.toList()
     ) {
-        PhotoEditProjectStore.save(
-            context, asset.uri,
-            PhotoEditProject(
+        val snapshot = PhotoEditProject(
                 brightness = brightness.value,
                 contrast = contrast.value,
                 saturation = saturation.value,
@@ -627,13 +667,22 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shapes = photoShapes.toList(),
                 layerOrder = layerOrder.toList()
             )
-        )
+        if (photoHistory.record(snapshot)) historyRevision.value++
+        PhotoEditProjectStore.save(context, asset.uri, snapshot)
     }
     val saving = remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(StudioBackground).verticalScroll(rememberScrollState()).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
-            Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(
+                onClick = { photoHistory.undo()?.let(applyHistorySnapshot) },
+                enabled = historyRevision.value >= 0 && photoHistory.canUndo
+            ) { Text("Undo", color = if (photoHistory.canUndo) Color.White else Color.Gray) }
+            TextButton(
+                onClick = { photoHistory.redo()?.let(applyHistorySnapshot) },
+                enabled = historyRevision.value >= 0 && photoHistory.canRedo
+            ) { Text("Redo", color = if (photoHistory.canRedo) Color.White else Color.Gray) }
         }
         AndroidView(factory = { ctx ->
             FrameLayout(ctx).apply {
