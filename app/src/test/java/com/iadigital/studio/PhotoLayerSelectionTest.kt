@@ -15,6 +15,14 @@ class PhotoLayerSelectionTest {
     }
 
     @Test
+    fun toggleManySelectsAndClearsWholeGroupAtomically() {
+        val members = listOf("overlay:a", "shape:b", "stroke:c")
+        val selected = PhotoLayerSelection.toggleMany(emptySet(), members)
+        assertEquals(linkedSetOf("overlay:a", "shape:b", "stroke:c"), selected)
+        assertEquals(emptySet<String>(), PhotoLayerSelection.toggleMany(selected, members))
+    }
+
+    @Test
     fun selectAllKeepsLayerStackOrderAndSkipsBlankKeys() {
         assertEquals(
             linkedSetOf("stroke:a", "shape:b", "overlay:c"),
