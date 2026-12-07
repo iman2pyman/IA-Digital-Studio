@@ -636,6 +636,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     selectedLayerKey.value = key
                     selectedOverlayId.value = key?.takeIf { it.startsWith("overlay:") }?.removePrefix("overlay:")
                 },
+                onShapeUpdated = { updated ->
+                    val index = photoShapes.indexOfFirst { it.id == updated.id }
+                    if (index >= 0 && !photoShapes[index].locked) photoShapes[index] = updated
+                },
                 backdrop = if (frame.width > 0 && frame.height > 0) {
                     android.graphics.Bitmap.createBitmap(
                         frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888
@@ -1843,6 +1847,11 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var onLayerSelected: (String?) -> Unit = {}
     private var selectionTouchX = 0f
     private var selectionTouchY = 0f
+    private var selectionDownRawX = 0f
+    private var selectionDownRawY = 0f
+    private var selectedShapeAtDown: PhotoShapeLayer? = null
+    private var shapeDragStarted = false
+    private var onShapeUpdated: (PhotoShapeLayer) -> Unit = {}
     private var shapeMode: String = "free"
     private var renderLayers: Boolean = true
     private var backdrop: android.graphics.Bitmap? = null
@@ -1873,6 +1882,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         layerOrder: List<String>,
         selectedLayerKey: String? = null,
         onLayerSelected: (String?) -> Unit = {},
+        onShapeUpdated: (PhotoShapeLayer) -> Unit = {},
         shapeMode: String,
         onStrokeFinished: (PhotoBrushStroke) -> Unit,
         onShapeFinished: (PhotoShapeLayer) -> Unit,
@@ -1891,6 +1901,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         this.layerOrder = layerOrder
         this.selectedLayerKey = selectedLayerKey
         this.onLayerSelected = onLayerSelected
+        this.onShapeUpdated = onShapeUpdated
         this.shapeMode = shapeMode
         this.renderLayers = renderLayers
         if (this.backdrop !== backdrop) {
@@ -2253,16 +2264,64 @@ private class PhotoBrushView(context: Context) : View(context) {
                     if (!rect.contains(event.x, event.y)) return false
                     selectionTouchX = normalizedX(event.x)
                     selectionTouchY = normalizedY(event.y)
+                    selectionDownRawX = event.rawX
+                    selectionDownRawY = event.rawY
+                    shapeDragStarted = false
+                    val key = hitTestLayer(selectionTouchX, selectionTouchY, rect)
+                    selectedShapeAtDown = key?.takeIf { it.startsWith("shape:") }
+                        ?.let { shapeKey -> shapes.firstOrNull { ("shape:" + it.id) == shapeKey && it.visible && !it.locked } }
+                    selectedShapeAtDown?.let { onLayerSelected("shape:" + it.id) }
+                    parent?.requestDisallowInterceptTouchEvent(selectedShapeAtDown != null)
                     return true
                 }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val original = selectedShapeAtDown
+                    if (original != null) {
+                        val dxPx = event.rawX - selectionDownRawX
+                        val dyPx = event.rawY - selectionDownRawY
+                        val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                        if (!shapeDragStarted && dxPx * dxPx + dyPx * dyPx >= slop * slop) shapeDragStarted = true
+                        if (shapeDragStarted) {
+                            val dx = dxPx / rect.width()
+                            val dy = dyPx / rect.height()
+                            val minX = minOf(original.startX, original.endX)
+                            val maxX = maxOf(original.startX, original.endX)
+                            val minY = minOf(original.startY, original.endY)
+                            val maxY = maxOf(original.startY, original.endY)
+                            val safeDx = dx.coerceIn(-minX, 1f - maxX)
+                            val safeDy = dy.coerceIn(-minY, 1f - maxY)
+                            onShapeUpdated(original.copy(
+                                startX = original.startX + safeDx,
+                                endX = original.endX + safeDx,
+                                startY = original.startY + safeDy,
+                                endY = original.endY + safeDy
+                            ))
+                            invalidate()
+                        }
+                        return true
+                    }
+                }
                 android.view.MotionEvent.ACTION_UP -> {
+                    if (selectedShapeAtDown != null) {
+                        if (!shapeDragStarted) onLayerSelected("shape:" + selectedShapeAtDown!!.id)
+                        selectedShapeAtDown = null
+                        shapeDragStarted = false
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        invalidate()
+                        return true
+                    }
                     val key = hitTestLayer(normalizedX(event.x), normalizedY(event.y), rect)
                         ?: hitTestLayer(selectionTouchX, selectionTouchY, rect)
                     onLayerSelected(key)
                     invalidate()
                     return true
                 }
-                android.view.MotionEvent.ACTION_CANCEL -> return true
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    selectedShapeAtDown = null
+                    shapeDragStarted = false
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    return true
+                }
             }
             return true
         }
