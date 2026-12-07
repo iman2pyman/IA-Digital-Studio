@@ -1345,6 +1345,69 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 }
             }
         }
+        val selectedOverlayIndex = overlays.indexOfFirst { "overlay:${it.id}" == selectedLayerKey.value }
+        val selectedShapeIndex = photoShapes.indexOfFirst { "shape:${it.id}" == selectedLayerKey.value }
+        val selectedStrokeIndex = brushStrokes.indexOfFirst { "stroke:${it.id}" == selectedLayerKey.value }
+        val selectedLayerLocked = when {
+            selectedOverlayIndex >= 0 -> overlays[selectedOverlayIndex].locked
+            selectedShapeIndex >= 0 -> photoShapes[selectedShapeIndex].locked
+            selectedStrokeIndex >= 0 -> brushStrokes[selectedStrokeIndex].locked
+            else -> null
+        }
+        if (selectedLayerLocked != null) {
+            Text("Selected layer controls · کنترل لایه انتخاب‌شده", color = StudioCyan, fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    selectedOverlayIndex >= 0 -> if (overlays[selectedOverlayIndex].kind == "sticker") "Sticker" else "Text"
+                    selectedShapeIndex >= 0 -> "Shape · ${photoShapes[selectedShapeIndex].kind}"
+                    else -> if (brushStrokes[selectedStrokeIndex].isEraser) "Eraser stroke" else "Brush stroke"
+                },
+                color = Color.White,
+                fontSize = 12.sp
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = {
+                    when {
+                        selectedOverlayIndex >= 0 -> {
+                            val layer = overlays[selectedOverlayIndex]
+                            overlays[selectedOverlayIndex] = layer.copy(locked = !layer.locked)
+                        }
+                        selectedShapeIndex >= 0 -> {
+                            val layer = photoShapes[selectedShapeIndex]
+                            photoShapes[selectedShapeIndex] = layer.copy(locked = !layer.locked)
+                        }
+                        selectedStrokeIndex >= 0 -> {
+                            val layer = brushStrokes[selectedStrokeIndex]
+                            brushStrokes[selectedStrokeIndex] = layer.copy(locked = !layer.locked)
+                        }
+                    }
+                }, modifier = Modifier.weight(1f)) {
+                    Text(if (selectedLayerLocked) "Unlock selected" else "Lock selected")
+                }
+                Button(
+                    enabled = layerOrder.indexOf(selectedLayerKey.value) > 0,
+                    onClick = {
+                        val stackIndex = layerOrder.indexOf(selectedLayerKey.value)
+                        if (stackIndex > 0) {
+                            val item = layerOrder.removeAt(stackIndex)
+                            layerOrder.add(stackIndex - 1, item)
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Send backward") }
+                Button(
+                    enabled = layerOrder.indexOf(selectedLayerKey.value) in 0 until layerOrder.lastIndex,
+                    onClick = {
+                        val stackIndex = layerOrder.indexOf(selectedLayerKey.value)
+                        if (stackIndex >= 0 && stackIndex < layerOrder.lastIndex) {
+                            val item = layerOrder.removeAt(stackIndex)
+                            layerOrder.add(stackIndex + 1, item)
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Bring forward") }
+            }
+        }
         Text("Global layer stack · bottom to top", color = StudioCyan, fontWeight = FontWeight.Bold)
         Text("Move any text, sticker, shape or brush stroke across layer types.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
         layerOrder.forEachIndexed { orderIndex, key ->
