@@ -771,13 +771,16 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                enabled = brushStrokes.isNotEmpty(),
-                onClick = { brushStrokes.removeAt(brushStrokes.lastIndex) },
+                enabled = brushStrokes.any { !it.locked },
+                onClick = {
+                    val removableIndex = brushStrokes.indexOfLast { !it.locked }
+                    if (removableIndex >= 0) brushStrokes.removeAt(removableIndex)
+                },
                 modifier = Modifier.weight(1f)
             ) { Text("Undo stroke") }
             Button(
-                enabled = brushStrokes.isNotEmpty(),
-                onClick = { brushStrokes.clear() },
+                enabled = brushStrokes.any { !it.locked },
+                onClick = { brushStrokes.removeAll { !it.locked } },
                 modifier = Modifier.weight(1f)
             ) { Text("Clear strokes") }
         }
@@ -1259,6 +1262,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${index + 1}. ${if (shape.visible) "" else "Hidden · "}Shape · ${shape.kind}", color = if (shape.visible) Color.White else Color(0xFF9293A8), modifier = Modifier.weight(1f))
                     Button(onClick = { photoShapes[index] = shape.copy(visible = !shape.visible) }) { Text(if (shape.visible) "Hide" else "Show") }
+                    Button(onClick = { photoShapes[index] = shape.copy(locked = !shape.locked) }) { Text(if (shape.locked) "Unlock" else "Lock") }
                     Button(enabled = layerOrder.indexOf(key) < layerOrder.lastIndex, onClick = {
                         val stackIndex = layerOrder.indexOf(key)
                         if (stackIndex >= 0 && stackIndex < layerOrder.lastIndex) {
@@ -1275,7 +1279,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         }
                         selectedLayerKey.value = key
                     }) { Text("↓") }
-                    Button(onClick = {
+                    Button(enabled = !shape.locked, onClick = {
                         photoShapes.removeAt(index)
                         layerOrder.remove(key)
                         if (selectedLayerKey.value == key) selectedLayerKey.value = null
@@ -1293,6 +1297,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${index + 1}. ${if (stroke.visible) "" else "Hidden · "}${if (stroke.isEraser) "Eraser stroke" else "Brush stroke"}", color = if (stroke.visible) Color.White else Color(0xFF9293A8), modifier = Modifier.weight(1f))
                     Button(onClick = { brushStrokes[index] = stroke.copy(visible = !stroke.visible) }) { Text(if (stroke.visible) "Hide" else "Show") }
+                    Button(onClick = { brushStrokes[index] = stroke.copy(locked = !stroke.locked) }) { Text(if (stroke.locked) "Unlock" else "Lock") }
                     Button(enabled = layerOrder.indexOf(key) < layerOrder.lastIndex, onClick = {
                         val stackIndex = layerOrder.indexOf(key)
                         if (stackIndex >= 0 && stackIndex < layerOrder.lastIndex) {
@@ -1309,7 +1314,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         }
                         selectedLayerKey.value = key
                     }) { Text("↓") }
-                    Button(onClick = {
+                    Button(enabled = !stroke.locked, onClick = {
                         brushStrokes.removeAt(index)
                         layerOrder.remove(key)
                         if (selectedLayerKey.value == key) selectedLayerKey.value = null
