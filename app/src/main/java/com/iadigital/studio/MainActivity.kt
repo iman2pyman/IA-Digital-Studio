@@ -995,6 +995,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                     ) { Text(label, fontSize = 10.sp) }
                                 }
                             }
+                            Text("Text color · رنگ متن", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf(
+                                    "#FFFFFFFF" to "White", "#FF111827" to "Ink",
+                                    "#FFFFD166" to "Gold", "#FF56D9E8" to "Cyan",
+                                    "#FF9B7BFF" to "Violet", "#FFFF6B9A" to "Rose"
+                                ).forEach { (hex, label) ->
+                                    Button(
+                                        onClick = { overlays[index] = layer.copy(color = hex) },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (layer.color.equals(hex, true)) StudioViolet else StudioSurface)
+                                    ) { Text(label, fontSize = 8.sp, maxLines = 1) }
+                                }
+                            }
                             Text("Text background", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
@@ -1044,6 +1059,17 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             )
                             Text("Text outline · " + (layer.outlineWidth * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Slider(value = layer.outlineWidth, onValueChange = { overlays[index] = layer.copy(outlineWidth = it) }, valueRange = 0f..0.18f)
+                            Text("Outline color · رنگ دورخط", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("#FF000000" to "Black", "#FFFFFFFF" to "White", "#FF56D9E8" to "Cyan", "#FFFFD166" to "Gold").forEach { (hex, label) ->
+                                    Button(
+                                        onClick = { overlays[index] = layer.copy(outlineColor = hex) },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (layer.outlineColor.equals(hex, true)) StudioViolet else StudioSurface)
+                                    ) { Text(label, fontSize = 9.sp) }
+                                }
+                            }
                             Text("Shadow strength · " + (layer.shadowStrength * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Slider(value = layer.shadowStrength, onValueChange = { overlays[index] = layer.copy(shadowStrength = it) }, valueRange = 0f..1f)
                         }
@@ -2173,7 +2199,8 @@ private fun drawPhotoLayerStack(
                     textPaint.style = android.graphics.Paint.Style.STROKE
                     textPaint.strokeJoin = android.graphics.Paint.Join.ROUND
                     textPaint.strokeWidth = textPaint.textSize * item.outlineWidth.coerceIn(0f, 0.18f)
-                    textPaint.color = android.graphics.Color.BLACK
+                    textPaint.color = runCatching { android.graphics.Color.parseColor(item.outlineColor) }
+                        .getOrDefault(android.graphics.Color.BLACK)
                     textLayout.draw(canvas)
                 }
                 textPaint.style = android.graphics.Paint.Style.FILL
