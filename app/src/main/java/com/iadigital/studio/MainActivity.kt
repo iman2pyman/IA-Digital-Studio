@@ -1851,6 +1851,9 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var selectionDownRawY = 0f
     private var selectedShapeAtDown: PhotoShapeLayer? = null
     private var shapeResizeCorner = -1
+    private var shapeRotateStarted = false
+    private var shapeRotateStartAngle = 0f
+    private var shapeRotateInitial = 0f
     private var shapeDragStarted = false
     private var onShapeUpdated: (PhotoShapeLayer) -> Unit = {}
     private var shapeMode: String = "free"
@@ -1965,6 +1968,8 @@ private class PhotoBrushView(context: Context) : View(context) {
                 canvas.drawRect(left - pad, top - pad, right + pad, bottom + pad, marker)
                 if (!shape.locked) {
                     val handleRadius = resources.displayMetrics.density * 6f
+                    val rotateHandleY = top - resources.displayMetrics.density * 27f
+                    canvas.drawLine((left + right) / 2f, top, (left + right) / 2f, rotateHandleY + handleRadius, marker)
                     val handlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(177, 130, 255)
                         style = android.graphics.Paint.Style.FILL
@@ -1974,7 +1979,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                         style = android.graphics.Paint.Style.STROKE
                         strokeWidth = resources.displayMetrics.density * 1.5f
                     }
-                    listOf(left to top, right to top, left to bottom, right to bottom).forEach { (x, y) ->
+                    listOf(left to top, right to top, left to bottom, right to bottom, (left + right) / 2f to rotateHandleY).forEach { (x, y) ->
                         canvas.drawCircle(x, y, handleRadius, handlePaint)
                         canvas.drawCircle(x, y, handleRadius, handleStroke)
                     }
@@ -2050,11 +2055,17 @@ private class PhotoBrushView(context: Context) : View(context) {
                     val x2 = rect.left + shape.endX * rect.width()
                     val y2 = rect.top + shape.endY * rect.height()
                     val bounds = android.graphics.RectF(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2))
+                    val centerX = bounds.centerX()
+                    val centerY = bounds.centerY()
+                    val shapeSave = canvas.save()
+                    canvas.rotate(shape.rotation.coerceIn(-180f, 180f), centerX, centerY)
                     when (shape.kind) {
                         "line" -> canvas.drawLine(x1, y1, x2, y2, layerPaint)
                         "rect" -> canvas.drawRect(bounds, layerPaint)
                         "ellipse" -> canvas.drawOval(bounds, layerPaint)
                     }
+                    canvas.restoreToCount(shapeSave)
+                }
                 }
                 overlayByKey.containsKey(key) -> {
                     val item = overlayByKey.getValue(key)
@@ -2285,6 +2296,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     selectionDownRawY = event.rawY
                     shapeDragStarted = false
                     shapeResizeCorner = -1
+                    shapeRotateStarted = false
                     val currentlySelectedShape = selectedLayerKey?.takeIf { it.startsWith("shape:") }
                         ?.let { selectedKey -> shapes.firstOrNull { ("shape:" + it.id) == selectedKey && it.visible && !it.locked } }
                     if (currentlySelectedShape != null) {
@@ -2295,10 +2307,24 @@ private class PhotoBrushView(context: Context) : View(context) {
                             maxOf(currentlySelectedShape.startX, currentlySelectedShape.endX) to maxOf(currentlySelectedShape.startY, currentlySelectedShape.endY)
                         )
                         val handleTolerance = (resources.displayMetrics.density * 18f / minOf(rect.width(), rect.height()).coerceAtLeast(1f)).coerceAtLeast(0.018f)
-                        shapeResizeCorner = points.indexOfFirst { (hx, hy) ->
-                            kotlin.math.hypot(selectionTouchX - hx, selectionTouchY - hy) <= handleTolerance
+                        val centerX = (currentlySelectedShape.startX + currentlySelectedShape.endX) / 2f
+                        val centerY = (currentlySelectedShape.startY + currentlySelectedShape.endY) / 2f
+                        val rotateHandleX = centerX
+                        val rotateHandleY = minOf(currentlySelectedShape.startY, currentlySelectedShape.endY) -
+                            (resources.displayMetrics.density * 27f / rect.height())
+                        if (kotlin.math.hypot(selectionTouchX - rotateHandleX, selectionTouchY - rotateHandleY) <= handleTolerance) {
+                            shapeRotateStarted = true
+                            shapeRotateStartAngle = Math.toDegrees(kotlin.math.atan2(
+                                (selectionTouchY - centerY).toDouble(), (selectionTouchX - centerX).toDouble()
+                            )).toFloat()
+                            shapeRotateInitial = currentlySelectedShape.rotation
+                            selectedShapeAtDown = currentlySelectedShape
+                        } else {
+                            shapeResizeCorner = points.indexOfFirst { (hx, hy) ->
+                                kotlin.math.hypot(selectionTouchX - hx, selectionTouchY - hy) <= handleTolerance
+                            }
+                            if (shapeResizeCorner >= 0) selectedShapeAtDown = currentlySelectedShape
                         }
-                        if (shapeResizeCorner >= 0) selectedShapeAtDown = currentlySelectedShape
                     }
                     if (selectedShapeAtDown == null) {
                         val key = hitTestLayer(selectionTouchX, selectionTouchY, rect)
@@ -2319,7 +2345,16 @@ private class PhotoBrushView(context: Context) : View(context) {
                         if (shapeDragStarted) {
                             val dx = dxPx / rect.width()
                             val dy = dyPx / rect.height()
-                            if (shapeResizeCorner >= 0) {
+                            if (shapeRotateStarted) {
+                                val centerX = (original.startX + original.endX) / 2f
+                                val centerY = (original.startY + original.endY) / 2f
+                                val currentAngle = Math.toDegrees(kotlin.math.atan2(
+                                    (normalizedY(event.y) - centerY).toDouble(),
+                                    (normalizedX(event.x) - centerX).toDouble()
+                                )).toFloat()
+                                val delta = ((currentAngle - shapeRotateStartAngle + 540f) % 360f) - 180f
+                                onShapeUpdated(original.copy(rotation = (shapeRotateInitial + delta).coerceIn(-180f, 180f)))
+                            } else if (shapeResizeCorner >= 0) {
                                 val left = minOf(original.startX, original.endX)
                                 val right = maxOf(original.startX, original.endX)
                                 val top = minOf(original.startY, original.endY)
@@ -2365,6 +2400,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                         if (!shapeDragStarted) onLayerSelected("shape:" + selectedShapeAtDown!!.id)
                         selectedShapeAtDown = null
                         shapeResizeCorner = -1
+                        shapeRotateStarted = false
                         shapeDragStarted = false
                         parent?.requestDisallowInterceptTouchEvent(false)
                         invalidate()
@@ -2379,6 +2415,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                 android.view.MotionEvent.ACTION_CANCEL -> {
                     selectedShapeAtDown = null
                     shapeResizeCorner = -1
+                    shapeRotateStarted = false
                     shapeDragStarted = false
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
