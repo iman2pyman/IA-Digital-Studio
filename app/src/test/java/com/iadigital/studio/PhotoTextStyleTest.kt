@@ -21,6 +21,13 @@ class PhotoTextStyleTest {
         assertEquals(0.4f, normalizePhotoTextShadowStrength(0.4f))
     }
     @Test
+    fun textColorAcceptsArgbHexAndFallsBackForInvalidValues() {
+        assertEquals("#FF12ABEF", normalizePhotoTextColor("#ff12abef"))
+        assertEquals("#FF000000", normalizePhotoTextColor("not-a-color", "#FF000000"))
+        assertEquals("#FFFFFFFF", normalizePhotoTextColor("bad"))
+    }
+
+    @Test
     fun textStyleAcceptsSupportedWeightsAndFallsBackSafely() {
         assertEquals("NORMAL", normalizePhotoTextStyle("normal"))
         assertEquals("BOLD", normalizePhotoTextStyle("BOLD"))
