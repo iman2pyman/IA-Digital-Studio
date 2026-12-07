@@ -45,6 +45,7 @@ gradle testDebugUnitTest lintDebug
 - JPEG/PNG export with configurable JPEG quality; MediaStore publishing is version-gated for Android 8+ compatibility
 - Large-photo export checks source dimensions and estimated heap headroom before full-resolution decoding; it fails safely rather than silently reducing output quality when memory is insufficient
 - Automatic local persistence of edit parameters
+- Text overlays support reusable typography presets, Persian font families, paragraph alignment, text/background colors, independent outline color, and adjustable shadow strength, blur, and offsets. These settings are saved with the local non-destructive project.
 - Live crop preview uses the same rotation, flip, crop ratio, and crop-position geometry as the final export
 
 ### Video
