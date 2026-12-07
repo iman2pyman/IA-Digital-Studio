@@ -1857,6 +1857,8 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var selectedStrokeAtDown: PhotoBrushStroke? = null
     private var strokeResizeCorner = -1
     private var strokeDragStarted = false
+    private var strokeRotateStarted = false
+    private var strokeRotateStartAngle = 0f
     private var onStrokeUpdated: (PhotoBrushStroke) -> Unit = {}
     private var shapeResizeCorner = -1
     private var shapeRotateStarted = false
@@ -2354,14 +2356,26 @@ private class PhotoBrushView(context: Context) : View(context) {
                         }
                         val corners = listOf(minX to minY, maxX to minY, minX to maxY, maxX to maxY)
                         val handleTolerance = (resources.displayMetrics.density * 18f / minOf(rect.width(), rect.height()).coerceAtLeast(1f)).coerceAtLeast(0.018f)
-                        strokeResizeCorner = corners.indexOfFirst { (x, y) ->
-                            kotlin.math.hypot(selectionTouchX - x, selectionTouchY - y) <= handleTolerance
+                        val centerX = (minX + maxX) / 2f
+                        val centerY = (minY + maxY) / 2f
+                        val rotateHandleX = centerX
+                        val rotateHandleY = minY - resources.displayMetrics.density * 27f / rect.height()
+                        strokeRotateStarted = !currentlySelectedStroke.locked &&
+                            kotlin.math.hypot(selectionTouchX - rotateHandleX, selectionTouchY - rotateHandleY) <= handleTolerance
+                        if (strokeRotateStarted) {
+                            strokeRotateStartAngle = Math.toDegrees(kotlin.math.atan2(
+                                (selectionTouchY - centerY).toDouble(), (selectionTouchX - centerX).toDouble()
+                            )).toFloat()
+                        } else {
+                            strokeResizeCorner = if (!currentlySelectedStroke.locked) corners.indexOfFirst { (x, y) ->
+                                kotlin.math.hypot(selectionTouchX - x, selectionTouchY - y) <= handleTolerance
+                            } else -1
                         }
                         val insideStrokeBounds = selectionTouchX >= minX - handleTolerance &&
                             selectionTouchX <= maxX + handleTolerance &&
                             selectionTouchY >= minY - handleTolerance &&
                             selectionTouchY <= maxY + handleTolerance
-                        if (insideStrokeBounds || strokeResizeCorner >= 0) {
+                        if (insideStrokeBounds || strokeResizeCorner >= 0 || strokeRotateStarted) {
                             selectedStrokeAtDown = currentlySelectedStroke
                         }
                     }
@@ -2405,8 +2419,11 @@ private class PhotoBrushView(context: Context) : View(context) {
                         val key = hitTestLayer(selectionTouchX, selectionTouchY, rect)
                         selectedShapeAtDown = key?.takeIf { it.startsWith("shape:") }
                             ?.let { shapeKey -> shapes.firstOrNull { ("shape:" + it.id) == shapeKey && it.visible && !it.locked } }
+                        selectedStrokeAtDown = key?.takeIf { it.startsWith("stroke:") }
+                            ?.let { strokeKey -> strokes.firstOrNull { ("stroke:" + it.id) == strokeKey && it.visible } }
                     }
                     selectedShapeAtDown?.let { onLayerSelected("shape:" + it.id) }
+                    selectedStrokeAtDown?.let { onLayerSelected("stroke:" + it.id) }
                     parent?.requestDisallowInterceptTouchEvent(selectedShapeAtDown != null || selectedStrokeAtDown != null)
                     return true
                 }
@@ -2481,7 +2498,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                         val dyPx = event.rawY - selectionDownRawY
                         val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
                         if (!strokeDragStarted && dxPx * dxPx + dyPx * dyPx >= slop * slop) strokeDragStarted = true
-                        if (strokeDragStarted) {
+                        if (strokeDragStarted && !originalStroke.locked) {
                             val points = originalStroke.points
                             var minX = 1f; var minY = 1f; var maxX = 0f; var maxY = 0f
                             var pointIndex = 0
@@ -2493,7 +2510,24 @@ private class PhotoBrushView(context: Context) : View(context) {
                             val pointerX = normalizedX(event.x)
                             val pointerY = normalizedY(event.y)
                             val transformed = points.toMutableList()
-                            if (strokeResizeCorner >= 0) {
+                            if (strokeRotateStarted) {
+                                val centerX = (minX + maxX) / 2f
+                                val centerY = (minY + maxY) / 2f
+                                val currentAngle = Math.toDegrees(kotlin.math.atan2(
+                                    (pointerY - centerY).toDouble(), (pointerX - centerX).toDouble()
+                                )).toFloat()
+                                val delta = Math.toRadians((((currentAngle - strokeRotateStartAngle + 540f) % 360f) - 180f).toDouble())
+                                val cos = kotlin.math.cos(delta).toFloat()
+                                val sin = kotlin.math.sin(delta).toFloat()
+                                var index = 0
+                                while (index + 1 < transformed.size) {
+                                    val offsetX = points[index] - centerX
+                                    val offsetY = points[index + 1] - centerY
+                                    transformed[index] = (centerX + offsetX * cos - offsetY * sin).coerceIn(0f, 1f)
+                                    transformed[index + 1] = (centerY + offsetX * sin + offsetY * cos).coerceIn(0f, 1f)
+                                    index += 2
+                                }
+                            } else if (strokeResizeCorner >= 0) {
                                 val opposite = when (strokeResizeCorner) {
                                     0 -> maxX to maxY
                                     1 -> minX to maxY
@@ -2539,6 +2573,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                         if (!strokeDragStarted) onLayerSelected("stroke:" + selectedStrokeAtDown!!.id)
                         selectedStrokeAtDown = null
                         strokeResizeCorner = -1
+                        strokeRotateStarted = false
                         strokeDragStarted = false
                         parent?.requestDisallowInterceptTouchEvent(false)
                         invalidate()
@@ -2564,6 +2599,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     selectedShapeAtDown = null
                     selectedStrokeAtDown = null
                     strokeResizeCorner = -1
+                    strokeRotateStarted = false
                     strokeDragStarted = false
                     shapeResizeCorner = -1
                     shapeRotateStarted = false
