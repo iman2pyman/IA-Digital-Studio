@@ -60,7 +60,8 @@ internal data class PhotoShapeLayer(
     val width: Float = 0.008f,
     val visible: Boolean = true,
     val id: String = java.util.UUID.randomUUID().toString(),
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    val rotation: Float = 0f
 )
 
 internal data class PhotoEditProject(
@@ -136,7 +137,8 @@ internal object PhotoEditProjectStore {
                             isEraser = item.optBoolean("isEraser", false),
                             visible = item.optBoolean("visible", true),
                             id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
-                            locked = item.optBoolean("locked", false)
+                            locked = item.optBoolean("locked", false),
+                            rotation = item.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f)
                         )
                     }
                 }.orEmpty(),
@@ -257,6 +259,7 @@ internal object PhotoEditProjectStore {
                         put("visible", shape.visible)
                         put("id", shape.id)
                         put("locked", shape.locked)
+                        put("rotation", shape.rotation.coerceIn(-180f, 180f))
                     })
                 }
             })
