@@ -887,6 +887,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         Slider(value = layer.scale, onValueChange = { overlays[index] = layer.copy(scale = it) }, valueRange = 0.5f..3f)
                         Text("Rotation · ${layer.rotation.toInt()}°", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Slider(value = layer.rotation, onValueChange = { overlays[index] = layer.copy(rotation = it) }, valueRange = -180f..180f)
+                        Text("Opacity · ${(layer.opacity * 100f).toInt()}%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                        Slider(value = layer.opacity, onValueChange = { overlays[index] = layer.copy(opacity = it) }, valueRange = 0f..1f)
                     }
                 }
             }
@@ -1752,9 +1754,11 @@ private fun drawPhotoOverlays(
     overlays.take(40).filter { it.visible }.forEach { layer ->
         val text = layer.text.take(120)
         if (text.isBlank()) return@forEach
+        val overlayColor = runCatching { android.graphics.Color.parseColor(layer.color) }
+            .getOrDefault(android.graphics.Color.WHITE)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = runCatching { android.graphics.Color.parseColor(layer.color) }
-                .getOrDefault(android.graphics.Color.WHITE)
+            color = overlayColor
+            alpha = (android.graphics.Color.alpha(overlayColor) * layer.opacity.coerceIn(0f, 1f)).toInt()
             textAlign = android.graphics.Paint.Align.CENTER
             textSize = (minOf(width, height) * 0.065f * layer.scale.coerceIn(0.5f, 3f))
                 .coerceIn(18f, 240f)
