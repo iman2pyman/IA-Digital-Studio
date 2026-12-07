@@ -682,7 +682,6 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
             Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Button(
-                onClick = { photoHistory.undo()?.let(applyHistorySnapshot) },
                 onClick = {
                     photoHistory.undo()?.let {
                         applyHistorySnapshot(it)
