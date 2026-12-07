@@ -1,3 +1,5 @@
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -63,7 +65,7 @@ val downloadStudioFonts by tasks.registering {
             if (!target.isFile || target.length() <= 10_000L) {
                 val temporary = target.resolveSibling("$fileName.download")
                 try {
-                    java.net.URL(sourceUrl).openStream().use { input ->
+                    URL(sourceUrl).openStream().use { input ->
                         temporary.outputStream().use { output -> input.copyTo(output) }
                     }
                     check(temporary.length() > 10_000L) { "Downloaded font is empty or invalid: $fileName" }
