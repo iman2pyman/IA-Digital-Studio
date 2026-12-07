@@ -9,6 +9,15 @@ internal object PhotoLayerSelection {
         }
     }
 
+    fun toggleMany(selected: Set<String>, keys: Collection<String>): Set<String> {
+        val validKeys = keys.filter { it.isNotBlank() }.distinct()
+        if (validKeys.isEmpty()) return selected
+        return LinkedHashSet(selected).apply {
+            if (validKeys.any { it in this }) removeAll(validKeys.toSet())
+            else addAll(validKeys)
+        }
+    }
+
     fun selectAll(availableKeys: List<String>): Set<String> =
         LinkedHashSet(availableKeys.filter { it.isNotBlank() })
 
