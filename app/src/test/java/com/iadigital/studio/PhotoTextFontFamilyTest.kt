@@ -11,6 +11,8 @@ class PhotoTextFontFamilyTest {
         assertEquals("VAZIRMATN", normalizePhotoTextFontFamily("VAZIRMATN"))
         assertEquals("NOTO_SANS_ARABIC", normalizePhotoTextFontFamily("NOTO_SANS_ARABIC"))
         assertEquals("NOTO_NASKH_ARABIC", normalizePhotoTextFontFamily("NOTO_NASKH_ARABIC"))
+        assertEquals("LALEZAR", normalizePhotoTextFontFamily("LALEZAR"))
+        assertEquals("MARKAZI_TEXT", normalizePhotoTextFontFamily("MARKAZI_TEXT"))
         assertEquals("SERIF", normalizePhotoTextFontFamily("SERIF"))
         assertEquals("MONOSPACE", normalizePhotoTextFontFamily("MONOSPACE"))
         assertEquals("CURSIVE", normalizePhotoTextFontFamily("CURSIVE"))
@@ -21,6 +23,8 @@ class PhotoTextFontFamilyTest {
         assertEquals("fonts/vazirmatn.ttf", photoTextFontAssetPath("VAZIRMATN"))
         assertEquals("fonts/notosansarabic.ttf", photoTextFontAssetPath("NOTO_SANS_ARABIC"))
         assertEquals("fonts/notonaskharabic.ttf", photoTextFontAssetPath("NOTO_NASKH_ARABIC"))
+        assertEquals("fonts/lalezar.ttf", photoTextFontAssetPath("LALEZAR"))
+        assertEquals("fonts/markazitext.ttf", photoTextFontAssetPath("MARKAZI_TEXT"))
         assertEquals(null, photoTextFontAssetPath("SERIF"))
         assertEquals(null, photoTextFontAssetPath("unknown"))
     }
@@ -32,6 +36,8 @@ class PhotoTextFontFamilyTest {
         assertEquals("VAZIRMATN", normalizePhotoTextFontFamily("vazirmatn"))
         assertEquals("VAZIRMATN", normalizePhotoTextFontFamily("  vazirmatn  "))
         assertEquals("NOTO_NASKH_ARABIC", normalizePhotoTextFontFamily("noto_naskh_arabic"))
+        assertEquals("LALEZAR", normalizePhotoTextFontFamily("lalezar"))
+        assertEquals("MARKAZI_TEXT", normalizePhotoTextFontFamily("markazi_text"))
         assertEquals("SANS", normalizePhotoTextFontFamily(""))
     }
     @Test
