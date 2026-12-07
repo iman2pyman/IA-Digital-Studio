@@ -1010,6 +1010,26 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                     ) { Text(label, fontSize = 8.sp, maxLines = 1) }
                                 }
                             }
+                            Text("Text gradient · گرادیان نوشته", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(
+                                    Triple("Solid", "", ""),
+                                    Triple("Sunset", "#FFFF6B6B", "#FFFFD166"),
+                                    Triple("Ocean", "#FF56D9E8", "#FF4568DC"),
+                                    Triple("Neon", "#FF9B7BFF", "#FFFF6B9A"),
+                                    Triple("Forest", "#FF80ED99", "#FF168B72")
+                                ).forEach { (label, startHex, endHex) ->
+                                    val selected = layer.gradientStartColor == startHex && layer.gradientEndColor == endHex
+                                    Button(
+                                        onClick = {
+                                            overlays[index] = layer.copy(gradientStartColor = startHex, gradientEndColor = endHex)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (selected) StudioViolet else StudioSurface)
+                                    ) { Text(label, fontSize = 8.sp, maxLines = 1) }
+                                }
+                            }
                             Text("Text background", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
@@ -2201,6 +2221,7 @@ private fun drawPhotoLayerStack(
                     canvas.drawRoundRect(backgroundBounds, cornerRadius, cornerRadius, textPaint)
                 }
                 if (item.kind == "text" && item.outlineWidth > 0f) {
+                    textPaint.shader = null
                     textPaint.clearShadowLayer()
                     textPaint.style = android.graphics.Paint.Style.STROKE
                     textPaint.strokeJoin = android.graphics.Paint.Join.ROUND
@@ -2211,7 +2232,26 @@ private fun drawPhotoLayerStack(
                 }
                 textPaint.style = android.graphics.Paint.Style.FILL
                 textPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
-                textPaint.alpha = (android.graphics.Color.alpha(textPaint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
+                val textOpacity = item.opacity.coerceIn(0f, 1f)
+                val gradientStart = runCatching { android.graphics.Color.parseColor(item.gradientStartColor) }.getOrNull()
+                val gradientEnd = runCatching { android.graphics.Color.parseColor(item.gradientEndColor) }.getOrNull()
+                if (gradientStart != null && gradientEnd != null) {
+                    fun applyTextOpacity(color: Int): Int = android.graphics.Color.argb(
+                        (android.graphics.Color.alpha(color) * textOpacity).toInt(),
+                        android.graphics.Color.red(color),
+                        android.graphics.Color.green(color),
+                        android.graphics.Color.blue(color)
+                    )
+                    textPaint.alpha = 255
+                    textPaint.shader = android.graphics.LinearGradient(
+                        0f, 0f, layoutWidth.toFloat(), 0f,
+                        applyTextOpacity(gradientStart), applyTextOpacity(gradientEnd),
+                        android.graphics.Shader.TileMode.CLAMP
+                    )
+                } else {
+                    textPaint.shader = null
+                    textPaint.alpha = (android.graphics.Color.alpha(textPaint.color) * textOpacity).toInt()
+                }
                 val shadowAlpha = (255f * item.shadowStrength.coerceIn(0f, 1f)).toInt()
                 if (shadowAlpha > 0 && item.shadowBlur > 0f) {
                     textPaint.setShadowLayer(
@@ -2222,6 +2262,7 @@ private fun drawPhotoLayerStack(
                     )
                 } else textPaint.clearShadowLayer()
                 textLayout.draw(canvas)
+                textPaint.shader = null
                 canvas.restoreToCount(rotationSave)
                 textPaint.xfermode = null
                 textPaint.clearShadowLayer()
