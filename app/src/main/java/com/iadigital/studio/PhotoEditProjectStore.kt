@@ -22,6 +22,7 @@ internal data class PhotoOverlayLayer(
     val color: String = "#FFFFFFFF",
     val outlineWidth: Float = 0f,
     val shadowStrength: Float = 1f,
+    val fontFamily: String = "SANS",
     val visible: Boolean = true
 )
 
@@ -154,6 +155,7 @@ internal object PhotoEditProjectStore {
                             color = item.optString("color", "#FFFFFFFF"),
                             outlineWidth = item.optDouble("outlineWidth", 0.0).toFloat(),
                             shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
+                            fontFamily = normalizePhotoTextFontFamily(item.optString("fontFamily", "SANS")),
                             visible = item.optBoolean("visible", true)
                         )
                     }
@@ -242,6 +244,7 @@ internal object PhotoEditProjectStore {
                         put("color", layer.color)
                         put("outlineWidth", layer.outlineWidth)
                         put("shadowStrength", layer.shadowStrength)
+                        put("fontFamily", layer.fontFamily)
                         put("visible", layer.visible)
                     })
                 }
@@ -310,7 +313,8 @@ internal object PhotoEditProjectStore {
                 blendMode = normalizePhotoBlendMode(layer.blendMode),
                 color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
                 outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
-                shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength)
+                shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength),
+                fontFamily = normalizePhotoTextFontFamily(layer.fontFamily)
             )
         },
         layerOrder = run {
@@ -339,3 +343,11 @@ internal fun normalizePhotoTextOutlineWidth(value: Float): Float =
 
 internal fun normalizePhotoTextShadowStrength(value: Float): Float =
     (if (value.isFinite()) value else 1f).coerceIn(0f, 1f)
+
+
+internal fun normalizePhotoTextFontFamily(value: String): String = when (value.uppercase()) {
+    "SERIF" -> "SERIF"
+    "MONOSPACE" -> "MONOSPACE"
+    "CURSIVE" -> "CURSIVE"
+    else -> "SANS"
+}
