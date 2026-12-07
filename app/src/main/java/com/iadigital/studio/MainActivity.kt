@@ -901,7 +901,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                 listOf(
                                     "VAZIRMATN" to "وزیرمتن",
                                     "NOTO_SANS_ARABIC" to "نوتو سنس",
-                                    "NOTO_NASKH_ARABIC" to "نستعلیق‌نما"
+                                    "NOTO_NASKH_ARABIC" to "نسخ عربی"
                                 ).forEach { (family, label) ->
                                     Button(
                                         onClick = { overlays[index] = layer.copy(fontFamily = family) },
