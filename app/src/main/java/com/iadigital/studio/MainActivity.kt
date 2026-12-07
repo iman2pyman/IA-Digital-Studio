@@ -1965,11 +1965,15 @@ private class PhotoBrushView(context: Context) : View(context) {
                 val right = rect.left + maxOf(shape.startX, shape.endX) * rect.width()
                 val bottom = rect.top + maxOf(shape.startY, shape.endY) * rect.height()
                 val pad = resources.displayMetrics.density * 7f
+                val centerX = (left + right) / 2f
+                val centerY = (top + bottom) / 2f
+                val markerSave = canvas.save()
+                canvas.rotate(shape.rotation.coerceIn(-180f, 180f), centerX, centerY)
                 canvas.drawRect(left - pad, top - pad, right + pad, bottom + pad, marker)
                 if (!shape.locked) {
                     val handleRadius = resources.displayMetrics.density * 6f
                     val rotateHandleY = top - resources.displayMetrics.density * 27f
-                    canvas.drawLine((left + right) / 2f, top, (left + right) / 2f, rotateHandleY + handleRadius, marker)
+                    canvas.drawLine(centerX, top, centerX, rotateHandleY + handleRadius, marker)
                     val handlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                         color = android.graphics.Color.rgb(177, 130, 255)
                         style = android.graphics.Paint.Style.FILL
@@ -1979,11 +1983,12 @@ private class PhotoBrushView(context: Context) : View(context) {
                         style = android.graphics.Paint.Style.STROKE
                         strokeWidth = resources.displayMetrics.density * 1.5f
                     }
-                    listOf(left to top, right to top, left to bottom, right to bottom, (left + right) / 2f to rotateHandleY).forEach { (x, y) ->
+                    listOf(left to top, right to top, left to bottom, right to bottom, centerX to rotateHandleY).forEach { (x, y) ->
                         canvas.drawCircle(x, y, handleRadius, handlePaint)
                         canvas.drawCircle(x, y, handleRadius, handleStroke)
                     }
                 }
+                canvas.restoreToCount(markerSave)
             }
             key.startsWith("stroke:") -> strokes.firstOrNull { "stroke:${it.id}" == key && it.visible }?.let { stroke ->
                 if (stroke.points.size >= 4) {
@@ -2320,7 +2325,14 @@ private class PhotoBrushView(context: Context) : View(context) {
                         val rotateHandleX = centerX
                         val rotateHandleY = minOf(currentlySelectedShape.startY, currentlySelectedShape.endY) -
                             (resources.displayMetrics.density * 27f / rect.height())
-                        if (kotlin.math.hypot(selectionTouchX - rotateHandleX, selectionTouchY - rotateHandleY) <= handleTolerance) {
+                        val markerRadians = Math.toRadians(-currentlySelectedShape.rotation.toDouble())
+                        val markerCos = kotlin.math.cos(markerRadians).toFloat()
+                        val markerSin = kotlin.math.sin(markerRadians).toFloat()
+                        val touchOffsetX = selectionTouchX - centerX
+                        val touchOffsetY = selectionTouchY - centerY
+                        val localTouchX = centerX + touchOffsetX * markerCos - touchOffsetY * markerSin
+                        val localTouchY = centerY + touchOffsetX * markerSin + touchOffsetY * markerCos
+                        if (kotlin.math.hypot(localTouchX - rotateHandleX, localTouchY - rotateHandleY) <= handleTolerance) {
                             shapeRotateStarted = true
                             shapeRotateStartAngle = Math.toDegrees(kotlin.math.atan2(
                                 (selectionTouchY - centerY).toDouble(), (selectionTouchX - centerX).toDouble()
