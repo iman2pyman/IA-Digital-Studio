@@ -49,12 +49,16 @@ dependencies {
 val studioFontFiles = mapOf(
     "vazirmatn.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf",
     "notosansarabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf",
-    "notonaskharabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
+    "notonaskharabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf",
+    "lalezar.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/lalezar/Lalezar-Regular.ttf",
+    "markazitext.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/markazitext/MarkaziText%5Bwght%5D.ttf"
 )
 val studioFontLicenses = mapOf(
     "OFL-Vazirmatn.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/OFL.txt",
     "OFL-NotoSansArabic.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/OFL.txt",
-    "OFL-NotoNaskhArabic.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/OFL.txt"
+    "OFL-NotoNaskhArabic.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/OFL.txt",
+    "OFL-Lalezar.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/lalezar/OFL.txt",
+    "OFL-MarkaziText.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/markazitext/OFL.txt"
 )
 val studioFontsDirectory = layout.projectDirectory.dir("src/main/assets/fonts")
 
