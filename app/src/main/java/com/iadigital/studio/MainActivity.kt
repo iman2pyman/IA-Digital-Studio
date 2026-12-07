@@ -640,7 +640,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     )
                     setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
                     maxLines = 3
-                    alpha = 0f
+                    setTextColor(android.graphics.Color.TRANSPARENT)
+                    setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
                     isClickable = true
                 }
                 val params = FrameLayout.LayoutParams(
