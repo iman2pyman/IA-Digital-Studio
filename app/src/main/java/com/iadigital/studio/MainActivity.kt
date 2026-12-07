@@ -1811,6 +1811,7 @@ private fun drawPhotoLayerStack(
                 paint.xfermode = if (stroke.isEraser) {
                     android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
                 } else null
+                paint.alpha = 255
                 paint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }
                     .getOrDefault(android.graphics.Color.WHITE)
                 paint.strokeWidth = (minOf(width, height) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
@@ -1829,6 +1830,7 @@ private fun drawPhotoLayerStack(
                 val shape = shapeById.getValue(key)
                 if (!shape.visible) return@forEach
                 paint.xfermode = null
+                paint.alpha = 255
                 paint.color = runCatching { android.graphics.Color.parseColor(shape.color) }
                     .getOrDefault(android.graphics.Color.WHITE)
                 paint.strokeWidth = (minOf(width, height) * shape.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
@@ -1850,6 +1852,7 @@ private fun drawPhotoLayerStack(
                 paint.style = android.graphics.Paint.Style.FILL
                 paint.color = runCatching { android.graphics.Color.parseColor(item.color) }
                     .getOrDefault(android.graphics.Color.WHITE)
+                paint.alpha = (android.graphics.Color.alpha(paint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
                 paint.textAlign = android.graphics.Paint.Align.CENTER
                 paint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
                 paint.typeface = android.graphics.Typeface.create(
