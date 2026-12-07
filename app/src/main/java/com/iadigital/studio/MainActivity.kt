@@ -1720,7 +1720,17 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             color = Color(0xFFAAA9BD), fontSize = 10.sp)
                     }
                     Button(onClick = {
-                        selectedLayerKeys.value = PhotoLayerSelection.toggle(selectedLayerKeys.value, key)
+                        val groupId = when {
+                            key.startsWith("overlay:") -> overlays.firstOrNull { "overlay:${it.id}" == key }?.groupId
+                            key.startsWith("shape:") -> photoShapes.firstOrNull { "shape:${it.id}" == key }?.groupId
+                            else -> brushStrokes.firstOrNull { "stroke:${it.id}" == key }?.groupId
+                        }
+                        val groupedKeys = if (groupId == null) listOf(key) else buildList {
+                            overlays.filter { it.groupId == groupId }.forEach { add("overlay:${it.id}") }
+                            photoShapes.filter { it.groupId == groupId }.forEach { add("shape:${it.id}") }
+                            brushStrokes.filter { it.groupId == groupId }.forEach { add("stroke:${it.id}") }
+                        }
+                        selectedLayerKeys.value = PhotoLayerSelection.toggleMany(selectedLayerKeys.value, groupedKeys)
                     }) { Text(if (key in selectedLayerKeys.value) "Picked" else "Pick") }
                     Button(onClick = {
                         selectedLayerKey.value = key
