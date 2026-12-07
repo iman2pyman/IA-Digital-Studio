@@ -66,4 +66,13 @@ class PhotoTextFontFamilyTest {
         assertEquals("BOLD", normalizePhotoTextStyle(" unknown "))
     }
 
+    @Test
+    fun overlayTextTruncationNeverSplitsEmojiOrSurrogatePairs() {
+        val emoji = "A".repeat(119) + "🙂" + "B"
+        assertEquals("A".repeat(119) + "🙂", truncatePhotoOverlayText(emoji))
+        assertEquals("سلام", truncatePhotoOverlayText("سلام", 120))
+        assertEquals("", truncatePhotoOverlayText("سلام", 0))
+        assertEquals("", truncatePhotoOverlayText("سلام", -1))
+    }
+
 }
