@@ -2401,7 +2401,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                             ?.let { shapeKey -> shapes.firstOrNull { ("shape:" + it.id) == shapeKey && it.visible && !it.locked } }
                     }
                     selectedShapeAtDown?.let { onLayerSelected("shape:" + it.id) }
-                    parent?.requestDisallowInterceptTouchEvent(selectedShapeAtDown != null)
+                    parent?.requestDisallowInterceptTouchEvent(selectedShapeAtDown != null || selectedStrokeAtDown != null)
                     return true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
