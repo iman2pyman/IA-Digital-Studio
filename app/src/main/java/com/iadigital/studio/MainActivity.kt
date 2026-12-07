@@ -80,9 +80,8 @@ private val StudioCyan = Color(0xFF56D9E8)
 
 /** Maps physical LEFT/RIGHT alignment using the paragraph's base direction. */
 internal fun resolvePhotoTextParagraphAlignment(alignment: String, text: String): String {
-    if (alignment.equals("CENTER", ignoreCase = true)) return "CENTER"
-    val isRtl = text.isNotEmpty() &&
-        !java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()
+    if (alignment.equals("CENTER", ignoreCase = true) || text.isBlank()) return "CENTER"
+    val isRtl = !java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()
     return when (alignment.uppercase()) {
         "LEFT" -> if (isRtl) "OPPOSITE" else "NORMAL"
         "RIGHT" -> if (isRtl) "NORMAL" else "OPPOSITE"
