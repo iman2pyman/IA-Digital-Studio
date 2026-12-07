@@ -1425,6 +1425,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     },
                     modifier = Modifier.weight(1f)
                 ) { Text("Delete selected") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(
                     enabled = layerOrder.indexOf(selectedLayerKey.value.orEmpty()) > 0,
                     onClick = {
