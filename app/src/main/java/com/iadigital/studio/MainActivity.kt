@@ -902,8 +902,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             val selected = selectedLayerKey.value == key
             val customTextColor = remember(layer.id) { mutableStateOf(layer.color) }
             val customOutlineColor = remember(layer.id) { mutableStateOf(layer.outlineColor) }
+            val customGradientStart = remember(layer.id) { mutableStateOf(layer.gradientStartColor) }
+            val customGradientEnd = remember(layer.id) { mutableStateOf(layer.gradientEndColor) }
             LaunchedEffect(layer.color) { customTextColor.value = layer.color }
             LaunchedEffect(layer.outlineColor) { customOutlineColor.value = layer.outlineColor }
+            LaunchedEffect(layer.gradientStartColor) { customGradientStart.value = layer.gradientStartColor }
+            LaunchedEffect(layer.gradientEndColor) { customGradientEnd.value = layer.gradientEndColor }
             Card(
                 modifier = Modifier.fillMaxWidth().clickable {
                     selectedLayerKey.value = key
@@ -1056,6 +1060,36 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                     ) { Text(label, fontSize = 8.sp, maxLines = 1) }
                                 }
                             }
+                            TextField(
+                                value = customGradientStart.value,
+                                onValueChange = { input ->
+                                    if (input.length <= 9) {
+                                        customGradientStart.value = input
+                                        normalizePhotoTextColorInput(input)?.let { color ->
+                                            overlays[index] = overlays[index].copy(gradientStartColor = color)
+                                        }
+                                    }
+                                },
+                                label = { Text("Gradient start · HEX") },
+                                placeholder = { Text("#RRGGBB or #AARRGGBB") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            TextField(
+                                value = customGradientEnd.value,
+                                onValueChange = { input ->
+                                    if (input.length <= 9) {
+                                        customGradientEnd.value = input
+                                        normalizePhotoTextColorInput(input)?.let { color ->
+                                            overlays[index] = overlays[index].copy(gradientEndColor = color)
+                                        }
+                                    }
+                                },
+                                label = { Text("Gradient end · HEX") },
+                                placeholder = { Text("#RRGGBB or #AARRGGBB") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Text("Text background", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
