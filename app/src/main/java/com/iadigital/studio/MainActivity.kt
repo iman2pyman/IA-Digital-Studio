@@ -78,6 +78,13 @@ private val StudioSurface = Color(0xFF171927)
 private val StudioViolet = Color(0xFF9B7BFF)
 private val StudioCyan = Color(0xFF56D9E8)
 
+/** Accepts #RRGGBB or #AARRGGBB while keeping incomplete user input unapplied. */
+internal fun normalizePhotoTextColorInput(value: String): String? {
+    val hex = value.trim().removePrefix("#")
+    if (!hex.matches(Regex("(?i)[0-9a-f]{6}([0-9a-f]{2})?"))) return null
+    return if (hex.length == 6) "#FF${hex.uppercase()}" else "#${hex.uppercase()}"
+}
+
 internal data class MediaAsset(
     val uri: Uri,
     val name: String,
@@ -893,6 +900,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         overlays.forEachIndexed { index, layer ->
             val key = "overlay:${layer.id}"
             val selected = selectedLayerKey.value == key
+            val customTextColor = remember(layer.id) { mutableStateOf(layer.color) }
+            val customOutlineColor = remember(layer.id) { mutableStateOf(layer.outlineColor) }
+            LaunchedEffect(layer.color) { customTextColor.value = layer.color }
+            LaunchedEffect(layer.outlineColor) { customOutlineColor.value = layer.outlineColor }
             Card(
                 modifier = Modifier.fillMaxWidth().clickable {
                     selectedLayerKey.value = key
@@ -1010,6 +1021,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                     ) { Text(label, fontSize = 8.sp, maxLines = 1) }
                                 }
                             }
+                            TextField(
+                                value = customTextColor.value,
+                                onValueChange = { input ->
+                                    if (input.length <= 9) {
+                                        customTextColor.value = input
+                                        normalizePhotoTextColorInput(input)?.let { color ->
+                                            overlays[index] = layer.copy(color = color)
+                                        }
+                                    }
+                                },
+                                label = { Text("Custom text color · HEX") },
+                                placeholder = { Text("#RRGGBB or #AARRGGBB") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Text("Text gradient · گرادیان نوشته", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
@@ -1090,6 +1116,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                     ) { Text(label, fontSize = 9.sp) }
                                 }
                             }
+                            TextField(
+                                value = customOutlineColor.value,
+                                onValueChange = { input ->
+                                    if (input.length <= 9) {
+                                        customOutlineColor.value = input
+                                        normalizePhotoTextColorInput(input)?.let { color ->
+                                            overlays[index] = layer.copy(outlineColor = color)
+                                        }
+                                    }
+                                },
+                                label = { Text("Custom outline color · HEX") },
+                                placeholder = { Text("#RRGGBB or #AARRGGBB") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Text("Shadow strength · " + (layer.shadowStrength * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Slider(value = layer.shadowStrength, onValueChange = { overlays[index] = layer.copy(shadowStrength = it) }, valueRange = 0f..1f)
                             Text("Shadow blur · " + (layer.shadowBlur * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
