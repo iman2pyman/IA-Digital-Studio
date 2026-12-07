@@ -1850,6 +1850,7 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var selectionDownRawX = 0f
     private var selectionDownRawY = 0f
     private var selectedShapeAtDown: PhotoShapeLayer? = null
+    private var shapeResizeCorner = -1
     private var shapeDragStarted = false
     private var onShapeUpdated: (PhotoShapeLayer) -> Unit = {}
     private var shapeMode: String = "free"
@@ -1962,6 +1963,22 @@ private class PhotoBrushView(context: Context) : View(context) {
                 val bottom = rect.top + maxOf(shape.startY, shape.endY) * rect.height()
                 val pad = resources.displayMetrics.density * 7f
                 canvas.drawRect(left - pad, top - pad, right + pad, bottom + pad, marker)
+                if (!shape.locked) {
+                    val handleRadius = resources.displayMetrics.density * 6f
+                    val handlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(177, 130, 255)
+                        style = android.graphics.Paint.Style.FILL
+                    }
+                    val handleStroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                        style = android.graphics.Paint.Style.STROKE
+                        strokeWidth = resources.displayMetrics.density * 1.5f
+                    }
+                    listOf(left to top, right to top, left to bottom, right to bottom).forEach { (x, y) ->
+                        canvas.drawCircle(x, y, handleRadius, handlePaint)
+                        canvas.drawCircle(x, y, handleRadius, handleStroke)
+                    }
+                }
             }
             key.startsWith("stroke:") -> strokes.firstOrNull { "stroke:${it.id}" == key && it.visible }?.let { stroke ->
                 if (stroke.points.size >= 4) {
@@ -2267,9 +2284,27 @@ private class PhotoBrushView(context: Context) : View(context) {
                     selectionDownRawX = event.rawX
                     selectionDownRawY = event.rawY
                     shapeDragStarted = false
-                    val key = hitTestLayer(selectionTouchX, selectionTouchY, rect)
-                    selectedShapeAtDown = key?.takeIf { it.startsWith("shape:") }
-                        ?.let { shapeKey -> shapes.firstOrNull { ("shape:" + it.id) == shapeKey && it.visible && !it.locked } }
+                    shapeResizeCorner = -1
+                    val currentlySelectedShape = selectedLayerKey?.takeIf { it.startsWith("shape:") }
+                        ?.let { selectedKey -> shapes.firstOrNull { ("shape:" + it.id) == selectedKey && it.visible && !it.locked } }
+                    if (currentlySelectedShape != null) {
+                        val points = listOf(
+                            minOf(currentlySelectedShape.startX, currentlySelectedShape.endX) to minOf(currentlySelectedShape.startY, currentlySelectedShape.endY),
+                            maxOf(currentlySelectedShape.startX, currentlySelectedShape.endX) to minOf(currentlySelectedShape.startY, currentlySelectedShape.endY),
+                            minOf(currentlySelectedShape.startX, currentlySelectedShape.endX) to maxOf(currentlySelectedShape.startY, currentlySelectedShape.endY),
+                            maxOf(currentlySelectedShape.startX, currentlySelectedShape.endX) to maxOf(currentlySelectedShape.startY, currentlySelectedShape.endY)
+                        )
+                        val handleTolerance = (resources.displayMetrics.density * 18f / minOf(rect.width(), rect.height()).coerceAtLeast(1f)).coerceAtLeast(0.018f)
+                        shapeResizeCorner = points.indexOfFirst { (hx, hy) ->
+                            kotlin.math.hypot(selectionTouchX - hx, selectionTouchY - hy) <= handleTolerance
+                        }
+                        if (shapeResizeCorner >= 0) selectedShapeAtDown = currentlySelectedShape
+                    }
+                    if (selectedShapeAtDown == null) {
+                        val key = hitTestLayer(selectionTouchX, selectionTouchY, rect)
+                        selectedShapeAtDown = key?.takeIf { it.startsWith("shape:") }
+                            ?.let { shapeKey -> shapes.firstOrNull { ("shape:" + it.id) == shapeKey && it.visible && !it.locked } }
+                    }
                     selectedShapeAtDown?.let { onLayerSelected("shape:" + it.id) }
                     parent?.requestDisallowInterceptTouchEvent(selectedShapeAtDown != null)
                     return true
@@ -2284,18 +2319,42 @@ private class PhotoBrushView(context: Context) : View(context) {
                         if (shapeDragStarted) {
                             val dx = dxPx / rect.width()
                             val dy = dyPx / rect.height()
-                            val minX = minOf(original.startX, original.endX)
-                            val maxX = maxOf(original.startX, original.endX)
-                            val minY = minOf(original.startY, original.endY)
-                            val maxY = maxOf(original.startY, original.endY)
-                            val safeDx = dx.coerceIn(-minX, 1f - maxX)
-                            val safeDy = dy.coerceIn(-minY, 1f - maxY)
-                            onShapeUpdated(original.copy(
-                                startX = original.startX + safeDx,
-                                endX = original.endX + safeDx,
-                                startY = original.startY + safeDy,
-                                endY = original.endY + safeDy
-                            ))
+                            if (shapeResizeCorner >= 0) {
+                                val left = minOf(original.startX, original.endX)
+                                val right = maxOf(original.startX, original.endX)
+                                val top = minOf(original.startY, original.endY)
+                                val bottom = maxOf(original.startY, original.endY)
+                                val opposite = when (shapeResizeCorner) {
+                                    0 -> right to bottom
+                                    1 -> left to bottom
+                                    2 -> right to top
+                                    else -> left to top
+                                }
+                                val movingX = (selectionTouchX + dx).coerceIn(0f, 1f)
+                                val movingY = (selectionTouchY + dy).coerceIn(0f, 1f)
+                                val minSide = 0.008f
+                                val newX = if (kotlin.math.abs(movingX - opposite.first) < minSide)
+                                    opposite.first + if (movingX < opposite.first) -minSide else minSide else movingX
+                                val newY = if (kotlin.math.abs(movingY - opposite.second) < minSide)
+                                    opposite.second + if (movingY < opposite.second) -minSide else minSide else movingY
+                                onShapeUpdated(original.copy(
+                                    startX = opposite.first, startY = opposite.second,
+                                    endX = newX.coerceIn(0f, 1f), endY = newY.coerceIn(0f, 1f)
+                                ))
+                            } else {
+                                val minX = minOf(original.startX, original.endX)
+                                val maxX = maxOf(original.startX, original.endX)
+                                val minY = minOf(original.startY, original.endY)
+                                val maxY = maxOf(original.startY, original.endY)
+                                val safeDx = dx.coerceIn(-minX, 1f - maxX)
+                                val safeDy = dy.coerceIn(-minY, 1f - maxY)
+                                onShapeUpdated(original.copy(
+                                    startX = original.startX + safeDx,
+                                    endX = original.endX + safeDx,
+                                    startY = original.startY + safeDy,
+                                    endY = original.endY + safeDy
+                                ))
+                            }
                             invalidate()
                         }
                         return true
@@ -2305,6 +2364,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     if (selectedShapeAtDown != null) {
                         if (!shapeDragStarted) onLayerSelected("shape:" + selectedShapeAtDown!!.id)
                         selectedShapeAtDown = null
+                        shapeResizeCorner = -1
                         shapeDragStarted = false
                         parent?.requestDisallowInterceptTouchEvent(false)
                         invalidate()
@@ -2318,6 +2378,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
                     selectedShapeAtDown = null
+                    shapeResizeCorner = -1
                     shapeDragStarted = false
                     parent?.requestDisallowInterceptTouchEvent(false)
                     return true
