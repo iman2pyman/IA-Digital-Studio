@@ -1597,6 +1597,42 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Text("Move any text, sticker, shape or brush stroke across layer types.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
+                enabled = selectedLayerKeys.value.size >= 2,
+                onClick = {
+                    val lockedKeys = buildSet {
+                        overlays.filter { it.locked }.forEach { add("overlay:${it.id}") }
+                        photoShapes.filter { it.locked }.forEach { add("shape:${it.id}") }
+                        brushStrokes.filter { it.locked }.forEach { add("stroke:${it.id}") }
+                    }
+                    val groupable = PhotoLayerSelection.unlockedOnly(selectedLayerKeys.value, lockedKeys)
+                    if (groupable.size >= 2) {
+                        val grouped = PhotoLayerOperations.assignGroup(
+                            overlays.toList(), photoShapes.toList(), brushStrokes.toList(),
+                            groupable, java.util.UUID.randomUUID().toString()
+                        )
+                        overlays.clear(); overlays.addAll(grouped.overlays)
+                        photoShapes.clear(); photoShapes.addAll(grouped.shapes)
+                        brushStrokes.clear(); brushStrokes.addAll(grouped.strokes)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Group selected") }
+            Button(
+                enabled = selectedLayerKeys.value.isNotEmpty(),
+                onClick = {
+                    val ungrouped = PhotoLayerOperations.assignGroup(
+                        overlays.toList(), photoShapes.toList(), brushStrokes.toList(),
+                        selectedLayerKeys.value, null
+                    )
+                    overlays.clear(); overlays.addAll(ungrouped.overlays)
+                    photoShapes.clear(); photoShapes.addAll(ungrouped.shapes)
+                    brushStrokes.clear(); brushStrokes.addAll(ungrouped.strokes)
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Ungroup") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
                 onClick = { selectedLayerKeys.value = PhotoLayerSelection.selectAll(layerOrder.toList()) },
                 enabled = layerOrder.isNotEmpty(),
                 modifier = Modifier.weight(1f)
