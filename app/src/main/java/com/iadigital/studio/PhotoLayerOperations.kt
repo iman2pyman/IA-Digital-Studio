@@ -45,6 +45,24 @@ internal object PhotoLayerOperations {
         locked = false
     )
 
+    fun assignGroup(
+        overlays: List<PhotoOverlayLayer>,
+        shapes: List<PhotoShapeLayer>,
+        strokes: List<PhotoBrushStroke>,
+        selectedKeys: Set<String>,
+        groupId: String?
+    ): PhotoLayerTransformResult = PhotoLayerTransformResult(
+        overlays = overlays.map { layer ->
+            if ("overlay:${layer.id}" in selectedKeys && !layer.locked) layer.copy(groupId = groupId) else layer
+        },
+        shapes = shapes.map { layer ->
+            if ("shape:${layer.id}" in selectedKeys && !layer.locked) layer.copy(groupId = groupId) else layer
+        },
+        strokes = strokes.map { layer ->
+            if ("stroke:${layer.id}" in selectedKeys && !layer.locked) layer.copy(groupId = groupId) else layer
+        }
+    )
+
     fun translateSelected(
         overlays: List<PhotoOverlayLayer>,
         shapes: List<PhotoShapeLayer>,
