@@ -36,7 +36,8 @@ internal data class PhotoOverlayLayer(
     val backgroundPadding: Float = 0.18f,
     val backgroundCornerRadius: Float = 0.22f,
     val lineSpacing: Float = 0f,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val locked: Boolean = false
 )
 
 internal data class PhotoBrushStroke(
@@ -182,7 +183,8 @@ internal object PhotoEditProjectStore {
                             backgroundPadding = item.optDouble("backgroundPadding", 0.18).toFloat(),
                             backgroundCornerRadius = item.optDouble("backgroundCornerRadius", 0.22).toFloat(),
                             lineSpacing = item.optDouble("lineSpacing", 0.0).toFloat(),
-                            visible = item.optBoolean("visible", true)
+                            visible = item.optBoolean("visible", true),
+                            locked = item.optBoolean("locked", false)
                         )
                     }
                 }.orEmpty(),
@@ -285,6 +287,7 @@ internal object PhotoEditProjectStore {
                         put("backgroundCornerRadius", layer.backgroundCornerRadius)
                         put("lineSpacing", layer.lineSpacing)
                         put("visible", layer.visible)
+                        put("locked", layer.locked)
                     })
                 }
             })
