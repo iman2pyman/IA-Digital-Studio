@@ -346,6 +346,9 @@ internal fun normalizePhotoTextShadowStrength(value: Float): Float =
 
 
 internal fun normalizePhotoTextFontFamily(value: String): String = when (value.uppercase()) {
+    "VAZIRMATN" -> "VAZIRMATN"
+    "NOTO_SANS_ARABIC" -> "NOTO_SANS_ARABIC"
+    "NOTO_NASKH_ARABIC" -> "NOTO_NASKH_ARABIC"
     "SERIF" -> "SERIF"
     "MONOSPACE" -> "MONOSPACE"
     "CURSIVE" -> "CURSIVE"
