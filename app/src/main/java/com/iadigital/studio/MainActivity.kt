@@ -629,7 +629,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 renderLayers = true
             )
             while (frame.childCount > 3) frame.removeViewAt(frame.childCount - 1)
-            overlays.filter { it.visible }.forEach { layer ->
+            layerOrder.filter { it.startsWith("overlay:") }.forEach { key ->
+                val layer = overlays.firstOrNull { "overlay:${it.id}" == key && it.visible }
+                    ?: return@forEach
                 val label = android.widget.TextView(frame.context).apply {
                     text = layer.text
                     textSize = (22f * layer.scale).coerceIn(11f, 66f)
