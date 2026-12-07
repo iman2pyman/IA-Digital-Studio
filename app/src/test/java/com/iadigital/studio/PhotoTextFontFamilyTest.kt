@@ -16,7 +16,7 @@ class PhotoTextFontFamilyTest {
     @Test
     fun unknownAndMixedCaseFontFamiliesFallBackToSans() {
         assertEquals("SANS", normalizePhotoTextFontFamily("unknown"))
-        assertEquals("SANS", normalizePhotoTextFontFamily("serif"))
+        assertEquals("SERIF", normalizePhotoTextFontFamily("serif"))
         assertEquals("SANS", normalizePhotoTextFontFamily(""))
     }
 }
