@@ -2263,18 +2263,27 @@ private class PhotoBrushView(context: Context) : View(context) {
                 val right = maxOf(shape.startX, shape.endX)
                 val top = minOf(shape.startY, shape.endY)
                 val bottom = maxOf(shape.startY, shape.endY)
+                val centerX = (left + right) / 2f
+                val centerY = (top + bottom) / 2f
+                val radians = Math.toRadians(-shape.rotation.toDouble())
+                val cos = kotlin.math.cos(radians).toFloat()
+                val sin = kotlin.math.sin(radians).toFloat()
+                val offsetX = x - centerX
+                val offsetY = y - centerY
+                val localX = centerX + offsetX * cos - offsetY * sin
+                val localY = centerY + offsetX * sin + offsetY * cos
                 val hit = when (shape.kind) {
-                    "line" -> distanceToSegment(x, y, shape.startX, shape.startY, shape.endX, shape.endY) <= maxOf(tolerance, shape.width * 1.8f)
+                    "line" -> distanceToSegment(localX, localY, shape.startX, shape.startY, shape.endX, shape.endY) <= maxOf(tolerance, shape.width * 1.8f)
                     "ellipse" -> {
                         val rx = maxOf((right - left) / 2f, tolerance)
                         val ry = maxOf((bottom - top) / 2f, tolerance)
-                        val nx = (x - (left + right) / 2f) / rx
-                        val ny = (y - (top + bottom) / 2f) / ry
+                        val nx = (localX - centerX) / rx
+                        val ny = (localY - centerY) / ry
                         kotlin.math.abs(kotlin.math.sqrt(nx * nx + ny * ny) - 1f) <= tolerance * 2f / minOf(rx, ry)
                     }
-                    else -> x >= left - tolerance && x <= right + tolerance && y >= top - tolerance && y <= bottom + tolerance &&
-                        (kotlin.math.abs(x - left) <= tolerance * 1.5f || kotlin.math.abs(x - right) <= tolerance * 1.5f ||
-                         kotlin.math.abs(y - top) <= tolerance * 1.5f || kotlin.math.abs(y - bottom) <= tolerance * 1.5f)
+                    else -> localX >= left - tolerance && localX <= right + tolerance && localY >= top - tolerance && localY <= bottom + tolerance &&
+                        (kotlin.math.abs(localX - left) <= tolerance * 1.5f || kotlin.math.abs(localX - right) <= tolerance * 1.5f ||
+                         kotlin.math.abs(localY - top) <= tolerance * 1.5f || kotlin.math.abs(localY - bottom) <= tolerance * 1.5f)
                 }
                 if (hit) return key
             }
