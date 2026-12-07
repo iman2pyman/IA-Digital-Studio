@@ -34,4 +34,14 @@ class PhotoTextFontFamilyTest {
         assertEquals("NOTO_NASKH_ARABIC", normalizePhotoTextFontFamily("noto_naskh_arabic"))
         assertEquals("SANS", normalizePhotoTextFontFamily(""))
     }
+    @Test
+    fun systemFallbackFamiliesRemainPredictable() {
+        assertEquals("serif", photoTextFallbackTypefaceFamily("SERIF", "text"))
+        assertEquals("monospace", photoTextFallbackTypefaceFamily("MONOSPACE", "text"))
+        assertEquals("cursive", photoTextFallbackTypefaceFamily("CURSIVE", "text"))
+        assertEquals("sans-serif-medium", photoTextFallbackTypefaceFamily("VAZIRMATN", "text"))
+        assertEquals("sans-serif", photoTextFallbackTypefaceFamily("unknown", "sticker"))
+        assertEquals("sans-serif-medium", photoTextFallbackTypefaceFamily("unknown", "text"))
+    }
+
 }
