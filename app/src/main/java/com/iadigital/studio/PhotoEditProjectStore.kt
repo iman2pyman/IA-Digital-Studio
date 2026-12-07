@@ -20,6 +20,8 @@ internal data class PhotoOverlayLayer(
     val opacity: Float = 1f,
     val blendMode: String = "NORMAL",
     val color: String = "#FFFFFFFF",
+    val gradientStartColor: String = "",
+    val gradientEndColor: String = "",
     val outlineWidth: Float = 0f,
     val outlineColor: String = "#FF000000",
     val shadowStrength: Float = 1f,
@@ -164,6 +166,8 @@ internal object PhotoEditProjectStore {
                             opacity = item.optDouble("opacity", 1.0).toFloat(),
                             blendMode = item.optString("blendMode", "NORMAL"),
                             color = item.optString("color", "#FFFFFFFF"),
+                            gradientStartColor = item.optString("gradientStartColor", ""),
+                            gradientEndColor = item.optString("gradientEndColor", ""),
                             outlineWidth = item.optDouble("outlineWidth", 0.0).toFloat(),
                             outlineColor = item.optString("outlineColor", "#FF000000"),
                             shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
@@ -264,6 +268,8 @@ internal object PhotoEditProjectStore {
                         put("opacity", layer.opacity)
                         put("blendMode", layer.blendMode)
                         put("color", layer.color)
+                        put("gradientStartColor", layer.gradientStartColor)
+                        put("gradientEndColor", layer.gradientEndColor)
                         put("outlineWidth", layer.outlineWidth)
                         put("outlineColor", layer.outlineColor)
                         put("shadowStrength", layer.shadowStrength)
@@ -344,7 +350,9 @@ internal object PhotoEditProjectStore {
                 rotation = safe(layer.rotation, 0f, -180f, 180f),
                 opacity = safe(layer.opacity, 1f, 0f, 1f),
                 blendMode = normalizePhotoBlendMode(layer.blendMode),
-                color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
+                color = normalizePhotoTextColor(layer.color),
+                gradientStartColor = normalizeOptionalPhotoTextColor(layer.gradientStartColor),
+                gradientEndColor = normalizeOptionalPhotoTextColor(layer.gradientEndColor),
                 outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
                 outlineColor = normalizePhotoTextColor(layer.outlineColor, "#FF000000"),
                 shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength),
@@ -384,6 +392,9 @@ internal fun normalizePhotoBlendMode(value: String): String = when (value) {
 
 internal fun normalizePhotoTextOutlineWidth(value: Float): Float =
     (if (value.isFinite()) value else 0f).coerceIn(0f, 0.18f)
+
+internal fun normalizeOptionalPhotoTextColor(value: String): String =
+    value.takeIf { it.isBlank() || it.matches(Regex("#[0-9A-Fa-f]{8}")) }?.uppercase() ?: ""
 
 internal fun normalizePhotoTextColor(value: String, fallback: String = "#FFFFFFFF"): String =
     value.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) }?.uppercase()
