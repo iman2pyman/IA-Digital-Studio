@@ -543,6 +543,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val photoShapes = remember(asset.uri) {
         mutableStateListOf<PhotoShapeLayer>().apply { addAll(savedProject.shapes) }
     }
+    LaunchedEffect(layerOrder.toList()) {
+        selectedLayerKeys.value = PhotoLayerSelection.prune(selectedLayerKeys.value, layerOrder)
+    }
     LaunchedEffect(asset.uri) {
         val currentSelectionIsEditable = when {
             selectedLayerKey.value?.startsWith("overlay:") == true ->
@@ -1624,6 +1627,28 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 enabled = selectedLayerKeys.value.isNotEmpty(),
                 modifier = Modifier.weight(1.2f)
             ) { Text("Delete unlocked") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                "←" to Pair(-0.01f, 0f),
+                "→" to Pair(0.01f, 0f),
+                "↑" to Pair(0f, -0.01f),
+                "↓" to Pair(0f, 0.01f)
+            ).forEach { (label, delta) ->
+                Button(
+                    enabled = selectedLayerKeys.value.isNotEmpty(),
+                    onClick = {
+                        val moved = PhotoLayerOperations.translateSelected(
+                            overlays.toList(), photoShapes.toList(), brushStrokes.toList(),
+                            selectedLayerKeys.value, delta.first, delta.second
+                        )
+                        overlays.clear(); overlays.addAll(moved.overlays)
+                        photoShapes.clear(); photoShapes.addAll(moved.shapes)
+                        brushStrokes.clear(); brushStrokes.addAll(moved.strokes)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(label) }
+            }
         }
         Text(
             "${selectedLayerKeys.value.size} layer(s) selected · locked layers are protected",
