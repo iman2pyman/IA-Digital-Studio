@@ -952,6 +952,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             selectedLayerKey.value = key
                             selectedOverlayId.value = layer.id
                         }, modifier = Modifier.weight(1f)) { Text("Back") }
+                        Button(
+                            enabled = overlays.size < 40,
+                            onClick = {
+                                val duplicate = layer.copy(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    x = (layer.x + 0.04f).coerceIn(0f, 1f),
+                                    y = (layer.y + 0.04f).coerceIn(0f, 1f)
+                                )
+                                overlays.add(duplicate)
+                                layerOrder.add("overlay:${duplicate.id}")
+                                selectedOverlayId.value = duplicate.id
+                                selectedLayerKey.value = "overlay:${duplicate.id}"
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Duplicate") }
                         Button(onClick = {
                             overlays.removeAt(index)
                             layerOrder.remove("overlay:${layer.id}")
