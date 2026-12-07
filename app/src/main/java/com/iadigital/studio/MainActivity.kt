@@ -2357,7 +2357,13 @@ private class PhotoBrushView(context: Context) : View(context) {
                         strokeResizeCorner = corners.indexOfFirst { (x, y) ->
                             kotlin.math.hypot(selectionTouchX - x, selectionTouchY - y) <= handleTolerance
                         }
-                        selectedStrokeAtDown = currentlySelectedStroke
+                        val insideStrokeBounds = selectionTouchX >= minX - handleTolerance &&
+                            selectionTouchX <= maxX + handleTolerance &&
+                            selectionTouchY >= minY - handleTolerance &&
+                            selectionTouchY <= maxY + handleTolerance
+                        if (insideStrokeBounds || strokeResizeCorner >= 0) {
+                            selectedStrokeAtDown = currentlySelectedStroke
+                        }
                     }
                     val currentlySelectedShape = selectedLayerKey?.takeIf { it.startsWith("shape:") }
                         ?.let { selectedKey -> shapes.firstOrNull { ("shape:" + it.id) == selectedKey && it.visible && !it.locked } }
