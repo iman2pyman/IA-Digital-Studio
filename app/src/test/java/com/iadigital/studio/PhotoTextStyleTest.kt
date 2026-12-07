@@ -44,6 +44,18 @@ class PhotoTextStyleTest {
     }
 
     @Test
+    fun customGradientInputsNormalizeRgbToArgbAndRejectInvalidValues() {
+        val start = normalizePhotoTextColorInput("#12abef")
+        val end = normalizePhotoTextColorInput("#80445566")
+
+        assertEquals("#FF12ABEF", start)
+        assertEquals("#80445566", end)
+        assertEquals("", normalizeOptionalPhotoTextColor(start ?: "invalid"))
+        assertEquals("#FF12ABEF", normalizeOptionalPhotoTextColor(start ?: ""))
+        assertEquals("", normalizeOptionalPhotoTextColor("#12ABEF"))
+    }
+
+    @Test
     fun shadowBlurAndOffsetsAreClampedAndUseSafeDefaults() {
         assertEquals(0.12f, normalizePhotoTextShadowBlur(Float.NaN))
         assertEquals(0f, normalizePhotoTextShadowBlur(-1f))
