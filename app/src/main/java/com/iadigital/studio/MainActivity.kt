@@ -512,13 +512,27 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     }
     val layerOrder = remember(asset.uri) {
         mutableStateListOf<String>().apply {
-            addAll(savedProject.layerOrder.ifEmpty {
-                buildList {
-                    savedProject.brushStrokes.forEach { add("stroke:${it.id}") }
-                    savedProject.shapes.forEach { add("shape:${it.id}") }
-                    savedProject.overlays.forEach { add("overlay:${it.id}") }
-                }
-            })
+            // Keep the saved bottom-to-top order, but discard stale/duplicate keys
+            // and restore any layers missing from older or partially saved projects.
+            val validKeys = buildSet {
+                savedProject.brushStrokes.forEach { add("stroke:${it.id}") }
+                savedProject.shapes.forEach { add("shape:${it.id}") }
+                savedProject.overlays.forEach { add("overlay:${it.id}") }
+            }
+            val restoredKeys = savedProject.layerOrder.filter { it in validKeys }.distinct()
+            addAll(restoredKeys)
+            savedProject.brushStrokes.forEach {
+                val key = "stroke:${it.id}"
+                if (key !in this) add(key)
+            }
+            savedProject.shapes.forEach {
+                val key = "shape:${it.id}"
+                if (key !in this) add(key)
+            }
+            savedProject.overlays.forEach {
+                val key = "overlay:${it.id}"
+                if (key !in this) add(key)
+            }
         }
     }
     val brushStrokes = remember(asset.uri) {
