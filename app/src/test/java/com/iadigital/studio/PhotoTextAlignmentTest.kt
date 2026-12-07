@@ -18,6 +18,15 @@ class PhotoTextAlignmentTest {
     }
 
     @Test
+    fun firstStrongCharacterDeterminesMixedParagraphDirection() {
+        // Leading punctuation, digits, and emoji must not override the first strong script.
+        assertEquals("OPPOSITE", resolvePhotoTextParagraphAlignment("LEFT", "2026 - سلام دنیا"))
+        assertEquals("NORMAL", resolvePhotoTextParagraphAlignment("LEFT", "Hello - سلام دنیا"))
+        assertEquals("OPPOSITE", resolvePhotoTextParagraphAlignment("LEFT", "!!! שלום"))
+        assertEquals("OPPOSITE", resolvePhotoTextParagraphAlignment("LEFT", "🙂 123 سلام"))
+    }
+
+    @Test
     fun centerAndUnknownValuesRemainCentered() {
         assertEquals("CENTER", resolvePhotoTextParagraphAlignment("CENTER", "سلام"))
         assertEquals("CENTER", resolvePhotoTextParagraphAlignment("unknown", "Hello"))
