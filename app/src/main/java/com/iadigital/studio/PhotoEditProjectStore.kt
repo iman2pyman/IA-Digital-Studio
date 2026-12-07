@@ -24,6 +24,9 @@ internal data class PhotoOverlayLayer(
     val shadowStrength: Float = 1f,
     val fontFamily: String = "SANS",
     val textAlignment: String = "CENTER",
+    val backgroundColor: String = "#FF000000",
+    val backgroundOpacity: Float = 0f,
+    val lineSpacing: Float = 0f,
     val visible: Boolean = true
 )
 
@@ -158,6 +161,9 @@ internal object PhotoEditProjectStore {
                             shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
                             fontFamily = normalizePhotoTextFontFamily(item.optString("fontFamily", "SANS")),
                             textAlignment = item.optString("textAlignment", "CENTER").takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
+                            backgroundColor = item.optString("backgroundColor", "#FF000000").takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FF000000",
+                            backgroundOpacity = item.optDouble("backgroundOpacity", 0.0).toFloat(),
+                            lineSpacing = item.optDouble("lineSpacing", 0.0).toFloat(),
                             visible = item.optBoolean("visible", true)
                         )
                     }
@@ -248,6 +254,9 @@ internal object PhotoEditProjectStore {
                         put("shadowStrength", layer.shadowStrength)
                         put("fontFamily", layer.fontFamily)
                         put("textAlignment", layer.textAlignment)
+                        put("backgroundColor", layer.backgroundColor)
+                        put("backgroundOpacity", layer.backgroundOpacity)
+                        put("lineSpacing", layer.lineSpacing)
                         put("visible", layer.visible)
                     })
                 }
@@ -318,7 +327,10 @@ internal object PhotoEditProjectStore {
                 outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
                 shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength),
                 fontFamily = normalizePhotoTextFontFamily(layer.fontFamily),
-                textAlignment = layer.textAlignment.takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER"
+                textAlignment = layer.textAlignment.takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
+                backgroundColor = layer.backgroundColor.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FF000000",
+                backgroundOpacity = safe(layer.backgroundOpacity, 0f, 0f, 1f),
+                lineSpacing = safe(layer.lineSpacing, 0f, -0.25f, 1f)
             )
         },
         layerOrder = run {
