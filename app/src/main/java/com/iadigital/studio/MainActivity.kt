@@ -646,15 +646,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     textSize = (22f * layer.scale).coerceIn(11f, 66f)
                     this.rotation = layer.rotation
                     setTextColor(android.graphics.Color.parseColor(layer.color))
-                    typeface = android.graphics.Typeface.create(
-                        when (layer.fontFamily) {
-                            "SERIF" -> "serif"
-                            "MONOSPACE" -> "monospace"
-                            "CURSIVE" -> "cursive"
-                            else -> if (layer.kind == "sticker") "sans-serif" else "sans-serif-medium"
-                        },
-                        android.graphics.Typeface.BOLD
-                    )
+                    typeface = resolvePhotoTypeface(frame.context, layer.fontFamily, layer.kind)
                     setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
                     maxLines = 3
                     setTextColor(android.graphics.Color.TRANSPARENT)
@@ -904,10 +896,28 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         Text("Opacity · ${(layer.opacity * 100f).toInt()}%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Slider(value = layer.opacity, onValueChange = { overlays[index] = layer.copy(opacity = it) }, valueRange = 0f..1f)
                         if (layer.kind == "text") {
-                            Text("Font family", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Text("Persian fonts · فونت فارسی", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(
+                                    "VAZIRMATN" to "وزیرمتن",
+                                    "NOTO_SANS_ARABIC" to "نوتو سنس",
+                                    "NOTO_NASKH_ARABIC" to "نستعلیق‌نما"
+                                ).forEach { (family, label) ->
+                                    Button(
+                                        onClick = { overlays[index] = layer.copy(fontFamily = family) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (layer.fontFamily == family) StudioViolet else StudioSurface)
+                                    ) { Text(label, fontSize = 10.sp) }
+                                }
+                            }
+                            Text("Other styles", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf("SANS" to "Sans", "SERIF" to "Serif", "MONOSPACE" to "Mono", "CURSIVE" to "Cursive").forEach { (family, label) ->
-                                    Button(onClick = { overlays[index] = layer.copy(fontFamily = family) }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                                    Button(
+                                        onClick = { overlays[index] = layer.copy(fontFamily = family) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (layer.fontFamily == family) StudioViolet else StudioSurface)
+                                    ) { Text(label, fontSize = 10.sp) }
                                 }
                             }
                             Text("Text outline · " + (layer.outlineWidth * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
@@ -1367,6 +1377,25 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
+private fun resolvePhotoTypeface(context: Context, fontFamily: String, kind: String): android.graphics.Typeface {
+    val assetPath = when (fontFamily) {
+        "VAZIRMATN" -> "fonts/vazirmatn.ttf"
+        "NOTO_SANS_ARABIC" -> "fonts/notosansarabic.ttf"
+        "NOTO_NASKH_ARABIC" -> "fonts/notonaskharabic.ttf"
+        else -> null
+    }
+    val fallbackFamily = when (fontFamily) {
+        "SERIF" -> "serif"
+        "MONOSPACE" -> "monospace"
+        "CURSIVE" -> "cursive"
+        else -> if (kind == "sticker") "sans-serif" else "sans-serif-medium"
+    }
+    val base = assetPath?.let { path ->
+        runCatching { android.graphics.Typeface.createFromAsset(context.assets, path) }.getOrNull()
+    } ?: android.graphics.Typeface.create(fallbackFamily, android.graphics.Typeface.NORMAL)
+    return android.graphics.Typeface.create(base, android.graphics.Typeface.BOLD)
+}
+
 private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList(), layerOrder: List<String> = emptyList()): Boolean {
     return try {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1422,7 +1451,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
     drawPhotoLayerStack(
         android.graphics.Canvas(toned), toned.width, toned.height,
-        brushStrokes, shapes, overlays, layerOrder, toned
+        brushStrokes, shapes, overlays, layerOrder, toned, context
     )
     var outputUri: Uri? = null
     var outputCommitted = false
@@ -1658,15 +1687,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     }
                     layerPaint.textAlign = android.graphics.Paint.Align.CENTER
                     layerPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
-                    layerPaint.typeface = android.graphics.Typeface.create(
-                        when (item.fontFamily) {
-                            "SERIF" -> "serif"
-                            "MONOSPACE" -> "monospace"
-                            "CURSIVE" -> "cursive"
-                            else -> if (item.kind == "sticker") "sans-serif" else "sans-serif-medium"
-                        },
-                        android.graphics.Typeface.BOLD
-                    )
+                    layerPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind)
                     val metrics = layerPaint.fontMetrics
                     val centerX = rect.left + item.x.coerceIn(0f, 1f) * rect.width()
                     val centerY = rect.top + item.y.coerceIn(0f, 1f) * rect.height()
@@ -1872,10 +1893,7 @@ private fun drawPhotoOverlays(
             textAlign = android.graphics.Paint.Align.CENTER
             textSize = (minOf(width, height) * 0.065f * layer.scale.coerceIn(0.5f, 3f))
                 .coerceIn(18f, 240f)
-            typeface = android.graphics.Typeface.create(
-                if (layer.kind == "sticker") "sans-serif" else "sans-serif-medium",
-                android.graphics.Typeface.BOLD
-            )
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             setShadowLayer(textSize * 0.12f, textSize * 0.025f, textSize * 0.04f, android.graphics.Color.BLACK)
         }
         val x = layer.x.coerceIn(0f, 1f) * width
@@ -1899,7 +1917,8 @@ private fun drawPhotoLayerStack(
     shapes: List<PhotoShapeLayer>,
     overlays: List<PhotoOverlayLayer>,
     order: List<String>,
-    backdrop: android.graphics.Bitmap
+    backdrop: android.graphics.Bitmap,
+    context: Context
 ) {
     if (width <= 0 || height <= 0 || backdrop.isRecycled) return
     val strokeById = strokes.associateBy { "stroke:${it.id}" }
@@ -1978,15 +1997,7 @@ private fun drawPhotoLayerStack(
                 }
                 paint.textAlign = android.graphics.Paint.Align.CENTER
                 paint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
-                paint.typeface = android.graphics.Typeface.create(
-                    when (item.fontFamily) {
-                        "SERIF" -> "serif"
-                        "MONOSPACE" -> "monospace"
-                        "CURSIVE" -> "cursive"
-                        else -> if (item.kind == "sticker") "sans-serif" else "sans-serif-medium"
-                    },
-                    android.graphics.Typeface.BOLD
-                )
+                paint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind)
                 val metrics = paint.fontMetrics
                 val centerX = item.x.coerceIn(0f, 1f) * width
                 val centerY = item.y.coerceIn(0f, 1f) * height
