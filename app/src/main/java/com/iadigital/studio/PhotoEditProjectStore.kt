@@ -429,6 +429,15 @@ internal fun photoTextFontAssetPath(value: String): String? = when (normalizePho
     else -> null
 }
 
+/** System fallback used when no bundled family is selected or an asset cannot be loaded. */
+internal fun photoTextFallbackTypefaceFamily(value: String, kind: String): String =
+    when (normalizePhotoTextFontFamily(value)) {
+        "SERIF" -> "serif"
+        "MONOSPACE" -> "monospace"
+        "CURSIVE" -> "cursive"
+        else -> if (kind == "sticker") "sans-serif" else "sans-serif-medium"
+    }
+
 
 /** Normalizes persisted text emphasis without changing legacy bold rendering. */
 internal fun normalizePhotoTextStyle(value: String): String = when (value.uppercase()) {
