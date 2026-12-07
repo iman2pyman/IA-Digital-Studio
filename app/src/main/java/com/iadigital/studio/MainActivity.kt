@@ -889,6 +889,26 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         Slider(value = layer.rotation, onValueChange = { overlays[index] = layer.copy(rotation = it) }, valueRange = -180f..180f)
                         Text("Opacity · ${(layer.opacity * 100f).toInt()}%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Slider(value = layer.opacity, onValueChange = { overlays[index] = layer.copy(opacity = it) }, valueRange = 0f..1f)
+                        Text("Blend mode", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            listOf("NORMAL", "MULTIPLY", "SCREEN", "OVERLAY").forEach { mode ->
+                                Button(
+                                    onClick = { overlays[index] = layer.copy(blendMode = mode) },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = layer.blendMode != mode
+                                ) {
+                                    Text(
+                                        when (mode) {
+                                            "MULTIPLY" -> "Mul"
+                                            "SCREEN" -> "Scr"
+                                            "OVERLAY" -> "Ovl"
+                                            else -> "Norm"
+                                        },
+                                        fontSize = 9.sp
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1570,6 +1590,12 @@ private class PhotoBrushView(context: Context) : View(context) {
                     layerPaint.style = android.graphics.Paint.Style.FILL
                     layerPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
                     layerPaint.alpha = (android.graphics.Color.alpha(layerPaint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
+                    layerPaint.xfermode = when (item.blendMode) {
+                        "MULTIPLY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY)
+                        "SCREEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
+                        "OVERLAY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.OVERLAY)
+                        else -> null
+                    }
                     layerPaint.textAlign = android.graphics.Paint.Align.CENTER
                     layerPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
                     layerPaint.typeface = android.graphics.Typeface.create(if (item.kind == "sticker") "sans-serif" else "sans-serif-medium", android.graphics.Typeface.BOLD)
@@ -1583,6 +1609,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     canvas.rotate(item.rotation.coerceIn(-180f, 180f), centerX, centerY)
                     canvas.drawText(item.text.take(120), centerX, baseline, layerPaint)
                     canvas.restoreToCount(rotationSave)
+                    layerPaint.xfermode = null
                     layerPaint.clearShadowLayer()
                     layerPaint.style = android.graphics.Paint.Style.STROKE
                 }
@@ -1856,6 +1883,12 @@ private fun drawPhotoLayerStack(
                 paint.color = runCatching { android.graphics.Color.parseColor(item.color) }
                     .getOrDefault(android.graphics.Color.WHITE)
                 paint.alpha = (android.graphics.Color.alpha(paint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
+                paint.xfermode = when (item.blendMode) {
+                    "MULTIPLY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY)
+                    "SCREEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
+                    "OVERLAY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.OVERLAY)
+                    else -> null
+                }
                 paint.textAlign = android.graphics.Paint.Align.CENTER
                 paint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
                 paint.typeface = android.graphics.Typeface.create(
@@ -1872,6 +1905,7 @@ private fun drawPhotoLayerStack(
                 canvas.rotate(item.rotation.coerceIn(-180f, 180f), centerX, centerY)
                 canvas.drawText(item.text.take(120), centerX, baseline, paint)
                 canvas.restoreToCount(rotationSave)
+                paint.xfermode = null
                 paint.clearShadowLayer()
                 paint.style = android.graphics.Paint.Style.STROKE
             }
