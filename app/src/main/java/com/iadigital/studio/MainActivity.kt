@@ -1637,27 +1637,28 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
+private val photoTypefaceCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Typeface>()
+
 private fun resolvePhotoTypeface(context: Context, fontFamily: String, kind: String, textStyle: String = "BOLD"): android.graphics.Typeface {
     val normalizedFamily = normalizePhotoTextFontFamily(fontFamily)
-    val assetPath = photoTextFontAssetPath(normalizedFamily)
-    val fallbackFamily = when (normalizedFamily) {
-        "SERIF" -> "serif"
-        "MONOSPACE" -> "monospace"
-        "CURSIVE" -> "cursive"
-        else -> if (kind == "sticker") "sans-serif" else "sans-serif-medium"
+    val normalizedStyle = normalizePhotoTextStyle(textStyle)
+    val cacheKey = "$normalizedFamily|$kind|$normalizedStyle"
+    return photoTypefaceCache.computeIfAbsent(cacheKey) {
+        val assetPath = photoTextFontAssetPath(normalizedFamily)
+        val fallbackFamily = photoTextFallbackTypefaceFamily(normalizedFamily, kind)
+        // Android's text renderer supplies per-glyph system fallback for characters
+        // absent from a selected bundled font (for example emoji or Latin symbols).
+        val base = assetPath?.let { path ->
+            runCatching { android.graphics.Typeface.createFromAsset(context.assets, path) }.getOrNull()
+        } ?: android.graphics.Typeface.create(fallbackFamily, android.graphics.Typeface.NORMAL)
+        val style = when (normalizedStyle) {
+            "NORMAL" -> android.graphics.Typeface.NORMAL
+            "ITALIC" -> android.graphics.Typeface.ITALIC
+            "BOLD_ITALIC" -> android.graphics.Typeface.BOLD_ITALIC
+            else -> android.graphics.Typeface.BOLD
+        }
+        android.graphics.Typeface.create(base, style)
     }
-    // Android's text renderer supplies per-glyph system fallback for characters
-    // absent from a selected bundled font (for example emoji or Latin symbols).
-    val base = assetPath?.let { path ->
-        runCatching { android.graphics.Typeface.createFromAsset(context.assets, path) }.getOrNull()
-    } ?: android.graphics.Typeface.create(fallbackFamily, android.graphics.Typeface.NORMAL)
-    val style = when (normalizePhotoTextStyle(textStyle)) {
-        "NORMAL" -> android.graphics.Typeface.NORMAL
-        "ITALIC" -> android.graphics.Typeface.ITALIC
-        "BOLD_ITALIC" -> android.graphics.Typeface.BOLD_ITALIC
-        else -> android.graphics.Typeface.BOLD
-    }
-    return android.graphics.Typeface.create(base, style)
 }
 
 private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList(), layerOrder: List<String> = emptyList()): Boolean {
