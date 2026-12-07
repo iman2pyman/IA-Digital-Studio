@@ -1966,6 +1966,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     val textLayout = android.text.StaticLayout.Builder
                         .obtain(overlayText, 0, overlayText.length, textPaint, layoutWidth)
                         .setAlignment(paragraphAlignment)
+                        .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
                         .setLineSpacing(textPaint.textSize * item.lineSpacing.coerceIn(-0.25f, 1f), 1f)
                         .setIncludePad(false)
                         .setMaxLines(4)
@@ -2341,6 +2342,7 @@ private fun drawPhotoLayerStack(
                 val textLayout = android.text.StaticLayout.Builder
                     .obtain(overlayText, 0, overlayText.length, textPaint, layoutWidth)
                     .setAlignment(paragraphAlignment)
+                    .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
                     .setLineSpacing(textPaint.textSize * item.lineSpacing.coerceIn(-0.25f, 1f), 1f)
                     .setIncludePad(false)
                     .setMaxLines(4)
