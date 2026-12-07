@@ -46,7 +46,8 @@ internal data class PhotoBrushStroke(
     val width: Float = 0.008f,
     val isEraser: Boolean = false,
     val visible: Boolean = true,
-    val id: String = java.util.UUID.randomUUID().toString()
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val locked: Boolean = false
 )
 
 internal data class PhotoShapeLayer(
@@ -58,7 +59,8 @@ internal data class PhotoShapeLayer(
     val color: String = "#FFFFFFFF",
     val width: Float = 0.008f,
     val visible: Boolean = true,
-    val id: String = java.util.UUID.randomUUID().toString()
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val locked: Boolean = false
 )
 
 internal data class PhotoEditProject(
@@ -133,7 +135,8 @@ internal object PhotoEditProjectStore {
                             width = item.optDouble("width", 0.008).toFloat(),
                             isEraser = item.optBoolean("isEraser", false),
                             visible = item.optBoolean("visible", true),
-                            id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
+                            id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                            locked = item.optBoolean("locked", false)
                         )
                     }
                 }.orEmpty(),
@@ -149,7 +152,8 @@ internal object PhotoEditProjectStore {
                             color = item.optString("color", "#FFFFFFFF"),
                             width = item.optDouble("width", 0.008).toFloat(),
                             visible = item.optBoolean("visible", true),
-                            id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
+                            id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                            locked = item.optBoolean("locked", false)
                         )
                     }
                 }.orEmpty(),
@@ -236,6 +240,7 @@ internal object PhotoEditProjectStore {
                         put("isEraser", stroke.isEraser)
                         put("visible", stroke.visible)
                         put("id", stroke.id)
+                        put("locked", stroke.locked)
                     })
                 }
             })
@@ -251,6 +256,7 @@ internal object PhotoEditProjectStore {
                         put("width", shape.width)
                         put("visible", shape.visible)
                         put("id", shape.id)
+                        put("locked", shape.locked)
                     })
                 }
             })
