@@ -675,11 +675,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White) }
             Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(
+            Button(
                 onClick = { photoHistory.undo()?.let(applyHistorySnapshot) },
                 enabled = historyRevision.value >= 0 && photoHistory.canUndo
             ) { Text("Undo", color = if (photoHistory.canUndo) Color.White else Color.Gray) }
-            TextButton(
+            Button(
                 onClick = { photoHistory.redo()?.let(applyHistorySnapshot) },
                 enabled = historyRevision.value >= 0 && photoHistory.canRedo
             ) { Text("Redo", color = if (photoHistory.canRedo) Color.White else Color.Gray) }
