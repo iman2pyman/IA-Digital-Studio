@@ -2202,40 +2202,45 @@ private class PhotoBrushView(context: Context) : View(context) {
     private fun hitTestLayer(x: Float, y: Float, rect: android.graphics.RectF): String? {
         val tolerance = (resources.displayMetrics.density * 18f / minOf(rect.width(), rect.height()).coerceAtLeast(1f))
             .coerceIn(0.012f, 0.06f)
-        val strokeHit = strokes.asReversed().firstOrNull { stroke ->
-            if (!stroke.visible || stroke.points.size < 4) return@firstOrNull false
-            val radius = maxOf(tolerance, stroke.width * 1.8f)
-            var i = 0
-            var hit = false
-            while (i + 3 < stroke.points.size && !hit) {
-                hit = distanceToSegment(x, y, stroke.points[i], stroke.points[i + 1], stroke.points[i + 2], stroke.points[i + 3]) <= radius
-                i += 2
-            }
-            hit
-        }
-        if (strokeHit != null) return "stroke:${strokeHit.id}"
-
-        val shapeHit = shapes.asReversed().firstOrNull { shape ->
-            if (!shape.visible) return@firstOrNull false
-            val left = minOf(shape.startX, shape.endX)
-            val right = maxOf(shape.startX, shape.endX)
-            val top = minOf(shape.startY, shape.endY)
-            val bottom = maxOf(shape.startY, shape.endY)
-            when (shape.kind) {
-                "line" -> distanceToSegment(x, y, shape.startX, shape.startY, shape.endX, shape.endY) <= maxOf(tolerance, shape.width * 1.8f)
-                "ellipse" -> {
-                    val rx = maxOf((right - left) / 2f, tolerance)
-                    val ry = maxOf((bottom - top) / 2f, tolerance)
-                    val nx = (x - (left + right) / 2f) / rx
-                    val ny = (y - (top + bottom) / 2f) / ry
-                    kotlin.math.abs(kotlin.math.sqrt(nx * nx + ny * ny) - 1f) <= tolerance * 2f / minOf(rx, ry)
+        val fallback = strokes.map { "stroke:${it.id}" } + shapes.map { "shape:${it.id}" }
+        val orderedKeys = (layerOrder.asReversed() + fallback.asReversed()).distinct()
+        orderedKeys.forEach { key ->
+            if (key.startsWith("stroke:")) {
+                val stroke = strokes.firstOrNull { "stroke:${it.id}" == key && it.visible }
+                    ?: return@forEach
+                if (stroke.points.size < 4) return@forEach
+                val radius = maxOf(tolerance, stroke.width * 1.8f)
+                var i = 0
+                while (i + 3 < stroke.points.size) {
+                    if (distanceToSegment(x, y, stroke.points[i], stroke.points[i + 1], stroke.points[i + 2], stroke.points[i + 3]) <= radius) {
+                        return key
+                    }
+                    i += 2
                 }
-                else -> x >= left - tolerance && x <= right + tolerance && y >= top - tolerance && y <= bottom + tolerance &&
-                    (kotlin.math.abs(x - left) <= tolerance * 1.5f || kotlin.math.abs(x - right) <= tolerance * 1.5f ||
-                     kotlin.math.abs(y - top) <= tolerance * 1.5f || kotlin.math.abs(y - bottom) <= tolerance * 1.5f)
+            } else if (key.startsWith("shape:")) {
+                val shape = shapes.firstOrNull { "shape:${it.id}" == key && it.visible }
+                    ?: return@forEach
+                val left = minOf(shape.startX, shape.endX)
+                val right = maxOf(shape.startX, shape.endX)
+                val top = minOf(shape.startY, shape.endY)
+                val bottom = maxOf(shape.startY, shape.endY)
+                val hit = when (shape.kind) {
+                    "line" -> distanceToSegment(x, y, shape.startX, shape.startY, shape.endX, shape.endY) <= maxOf(tolerance, shape.width * 1.8f)
+                    "ellipse" -> {
+                        val rx = maxOf((right - left) / 2f, tolerance)
+                        val ry = maxOf((bottom - top) / 2f, tolerance)
+                        val nx = (x - (left + right) / 2f) / rx
+                        val ny = (y - (top + bottom) / 2f) / ry
+                        kotlin.math.abs(kotlin.math.sqrt(nx * nx + ny * ny) - 1f) <= tolerance * 2f / minOf(rx, ry)
+                    }
+                    else -> x >= left - tolerance && x <= right + tolerance && y >= top - tolerance && y <= bottom + tolerance &&
+                        (kotlin.math.abs(x - left) <= tolerance * 1.5f || kotlin.math.abs(x - right) <= tolerance * 1.5f ||
+                         kotlin.math.abs(y - top) <= tolerance * 1.5f || kotlin.math.abs(y - bottom) <= tolerance * 1.5f)
+                }
+                if (hit) return key
             }
         }
-        return shapeHit?.let { "shape:${it.id}" }
+        return null
     }
 
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
