@@ -27,6 +27,8 @@ internal data class PhotoOverlayLayer(
     val textAlignment: String = "CENTER",
     val backgroundColor: String = "#FF000000",
     val backgroundOpacity: Float = 0f,
+    val backgroundPadding: Float = 0.18f,
+    val backgroundCornerRadius: Float = 0.22f,
     val lineSpacing: Float = 0f,
     val visible: Boolean = true
 )
@@ -165,6 +167,8 @@ internal object PhotoEditProjectStore {
                             textAlignment = item.optString("textAlignment", "CENTER").takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
                             backgroundColor = item.optString("backgroundColor", "#FF000000").takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FF000000",
                             backgroundOpacity = item.optDouble("backgroundOpacity", 0.0).toFloat(),
+                            backgroundPadding = item.optDouble("backgroundPadding", 0.18).toFloat(),
+                            backgroundCornerRadius = item.optDouble("backgroundCornerRadius", 0.22).toFloat(),
                             lineSpacing = item.optDouble("lineSpacing", 0.0).toFloat(),
                             visible = item.optBoolean("visible", true)
                         )
@@ -259,6 +263,8 @@ internal object PhotoEditProjectStore {
                         put("textAlignment", layer.textAlignment)
                         put("backgroundColor", layer.backgroundColor)
                         put("backgroundOpacity", layer.backgroundOpacity)
+                        put("backgroundPadding", layer.backgroundPadding)
+                        put("backgroundCornerRadius", layer.backgroundCornerRadius)
                         put("lineSpacing", layer.lineSpacing)
                         put("visible", layer.visible)
                     })
@@ -334,6 +340,8 @@ internal object PhotoEditProjectStore {
                 textAlignment = layer.textAlignment.takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
                 backgroundColor = layer.backgroundColor.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FF000000",
                 backgroundOpacity = safe(layer.backgroundOpacity, 0f, 0f, 1f),
+                backgroundPadding = safe(layer.backgroundPadding, 0.18f, 0f, 0.8f),
+                backgroundCornerRadius = safe(layer.backgroundCornerRadius, 0.22f, 0f, 1f),
                 lineSpacing = safe(layer.lineSpacing, 0f, -0.25f, 1f)
             )
         },
