@@ -2028,7 +2028,10 @@ private class PhotoBrushView(context: Context) : View(context) {
                             style = android.graphics.Paint.Style.STROKE
                             strokeWidth = resources.displayMetrics.density * 1.5f
                         }
-                        listOf(left to top, right to top, left to bottom, right to bottom).forEach { (x, y) ->
+                        val rotateY = top - resources.displayMetrics.density * 27f
+                        val centerX = (left + right) / 2f
+                        canvas.drawLine(centerX, top, centerX, rotateY + radius, marker)
+                        listOf(left to top, right to top, left to bottom, right to bottom, centerX to rotateY).forEach { (x, y) ->
                             canvas.drawCircle(x, y, radius, fill)
                             canvas.drawCircle(x, y, radius, outline)
                         }
