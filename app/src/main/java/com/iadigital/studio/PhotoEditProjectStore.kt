@@ -25,7 +25,8 @@ internal data class PhotoBrushStroke(
     val color: String = "#FFFFFFFF",
     val width: Float = 0.008f,
     val isEraser: Boolean = false,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val id: String = java.util.UUID.randomUUID().toString()
 )
 
 internal data class PhotoShapeLayer(
@@ -36,7 +37,8 @@ internal data class PhotoShapeLayer(
     val endY: Float,
     val color: String = "#FFFFFFFF",
     val width: Float = 0.008f,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val id: String = java.util.UUID.randomUUID().toString()
 )
 
 internal data class PhotoEditProject(
@@ -63,7 +65,9 @@ internal data class PhotoEditProject(
     val jpegQuality: Float = 95f,
     val overlays: List<PhotoOverlayLayer> = emptyList(),
     val brushStrokes: List<PhotoBrushStroke> = emptyList(),
-    val shapes: List<PhotoShapeLayer> = emptyList()
+    val shapes: List<PhotoShapeLayer> = emptyList(),
+    /** Bottom-to-top stack order using stroke:<id>, shape:<id>, and overlay:<id> keys. */
+    val layerOrder: List<String> = emptyList()
 )
 
 internal object PhotoEditProjectStore {
@@ -108,7 +112,8 @@ internal object PhotoEditProjectStore {
                             color = item.optString("color", "#FFFFFFFF"),
                             width = item.optDouble("width", 0.008).toFloat(),
                             isEraser = item.optBoolean("isEraser", false),
-                            visible = item.optBoolean("visible", true)
+                            visible = item.optBoolean("visible", true),
+                            id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
                         )
                     }
                 }.orEmpty(),
@@ -123,7 +128,8 @@ internal object PhotoEditProjectStore {
                             endY = item.optDouble("endY", 0.5).toFloat(),
                             color = item.optString("color", "#FFFFFFFF"),
                             width = item.optDouble("width", 0.008).toFloat(),
-                            visible = item.optBoolean("visible", true)
+                            visible = item.optBoolean("visible", true),
+                            id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() }
                         )
                     }
                 }.orEmpty(),
@@ -140,6 +146,11 @@ internal object PhotoEditProjectStore {
                             color = item.optString("color", "#FFFFFFFF"),
                             visible = item.optBoolean("visible", true)
                         )
+                    }
+                }.orEmpty(),
+                layerOrder = json.optJSONArray("layerOrder")?.let { array ->
+                    (0 until minOf(array.length(), 240)).mapNotNull { index ->
+                        array.optString(index).takeIf { it.isNotBlank() }
                     }
                 }.orEmpty()
             ).sanitized()
@@ -184,6 +195,7 @@ internal object PhotoEditProjectStore {
                         put("width", stroke.width)
                         put("isEraser", stroke.isEraser)
                         put("visible", stroke.visible)
+                        put("id", stroke.id)
                     })
                 }
             })
@@ -198,8 +210,12 @@ internal object PhotoEditProjectStore {
                         put("color", shape.color)
                         put("width", shape.width)
                         put("visible", shape.visible)
+                        put("id", shape.id)
                     })
                 }
+            })
+            put("layerOrder", JSONArray().apply {
+                safe.layerOrder.forEach { put(it) }
             })
             put("overlays", JSONArray().apply {
                 safe.overlays.forEach { layer ->
@@ -251,7 +267,8 @@ internal object PhotoEditProjectStore {
             if (points.size < 4 || points.size % 2 != 0) null else stroke.copy(
                 points = points,
                 color = stroke.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
-                width = safe(stroke.width, 0.008f, 0.001f, 0.05f)
+                width = safe(stroke.width, 0.008f, 0.001f, 0.05f),
+                id = stroke.id.ifBlank { java.util.UUID.randomUUID().toString() }
             )
         },
         shapes = shapes.take(100).mapNotNull { shape ->
@@ -261,7 +278,8 @@ internal object PhotoEditProjectStore {
                 endX = safe(shape.endX, 0.5f, 0f, 1f),
                 endY = safe(shape.endY, 0.5f, 0f, 1f),
                 color = shape.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
-                width = safe(shape.width, 0.008f, 0.001f, 0.05f)
+                width = safe(shape.width, 0.008f, 0.001f, 0.05f),
+                id = shape.id.ifBlank { java.util.UUID.randomUUID().toString() }
             )
         },
         overlays = overlays.take(40).mapNotNull { layer ->
@@ -274,6 +292,15 @@ internal object PhotoEditProjectStore {
                 scale = safe(layer.scale, 1f, 0.5f, 3f),
                 color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF"
             )
+        },
+        layerOrder = run {
+            val validKeys = buildList {
+                brushStrokes.take(100).forEach { add("stroke:${it.id}") }
+                shapes.take(100).forEach { add("shape:${it.id}") }
+                overlays.take(40).forEach { add("overlay:${it.id}") }
+            }
+            val validSet = validKeys.toSet()
+            (layerOrder.filter { it in validSet }.distinct() + validKeys.filterNot { it in layerOrder }).take(240)
         }
         )
     }
