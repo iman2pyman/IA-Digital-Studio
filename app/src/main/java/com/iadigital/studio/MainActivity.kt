@@ -847,15 +847,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         Button(onClick = { overlays[index] = layer.copy(visible = !layer.visible) }, modifier = Modifier.weight(1f)) {
                             Text(if (layer.visible) "Hide" else "Show")
                         }
-                        Button(enabled = index < overlays.lastIndex, onClick = {
-                            val item = overlays.removeAt(index)
-                            overlays.add(index + 1, item)
+                        Button(enabled = layerOrder.indexOf(key) in 0 until (layerOrder.lastIndex), onClick = {
+                            val stackIndex = layerOrder.indexOf(key)
+                            if (stackIndex >= 0 && stackIndex < layerOrder.lastIndex) {
+                                val item = layerOrder.removeAt(stackIndex)
+                                layerOrder.add(stackIndex + 1, item)
+                            }
                             selectedLayerKey.value = key
                             selectedOverlayId.value = layer.id
                         }, modifier = Modifier.weight(1f)) { Text("Forward") }
-                        Button(enabled = index > 0, onClick = {
-                            val item = overlays.removeAt(index)
-                            overlays.add(index - 1, item)
+                        Button(enabled = layerOrder.indexOf(key) > 0, onClick = {
+                            val stackIndex = layerOrder.indexOf(key)
+                            if (stackIndex > 0) {
+                                val item = layerOrder.removeAt(stackIndex)
+                                layerOrder.add(stackIndex - 1, item)
+                            }
                             selectedLayerKey.value = key
                             selectedOverlayId.value = layer.id
                         }, modifier = Modifier.weight(1f)) { Text("Back") }
@@ -889,15 +895,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${index + 1}. ${if (shape.visible) "" else "Hidden · "}Shape · ${shape.kind}", color = if (shape.visible) Color.White else Color(0xFF9293A8), modifier = Modifier.weight(1f))
                     Button(onClick = { photoShapes[index] = shape.copy(visible = !shape.visible) }) { Text(if (shape.visible) "Hide" else "Show") }
-                    Button(enabled = index < photoShapes.lastIndex, onClick = {
-                        val item = photoShapes.removeAt(index)
-                        photoShapes.add(index + 1, item)
-                        selectedLayerKey.value = "shape:${index + 1}"
+                    Button(enabled = layerOrder.indexOf(key) < layerOrder.lastIndex, onClick = {
+                        val stackIndex = layerOrder.indexOf(key)
+                        if (stackIndex >= 0 && stackIndex < layerOrder.lastIndex) {
+                            val item = layerOrder.removeAt(stackIndex)
+                            layerOrder.add(stackIndex + 1, item)
+                        }
+                        selectedLayerKey.value = key
                     }) { Text("↑") }
-                    Button(enabled = index > 0, onClick = {
-                        val item = photoShapes.removeAt(index)
-                        photoShapes.add(index - 1, item)
-                        selectedLayerKey.value = "shape:${index - 1}"
+                    Button(enabled = layerOrder.indexOf(key) > 0, onClick = {
+                        val stackIndex = layerOrder.indexOf(key)
+                        if (stackIndex > 0) {
+                            val item = layerOrder.removeAt(stackIndex)
+                            layerOrder.add(stackIndex - 1, item)
+                        }
+                        selectedLayerKey.value = key
                     }) { Text("↓") }
                     Button(onClick = {
                         photoShapes.removeAt(index)
@@ -917,15 +929,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${index + 1}. ${if (stroke.visible) "" else "Hidden · "}${if (stroke.isEraser) "Eraser stroke" else "Brush stroke"}", color = if (stroke.visible) Color.White else Color(0xFF9293A8), modifier = Modifier.weight(1f))
                     Button(onClick = { brushStrokes[index] = stroke.copy(visible = !stroke.visible) }) { Text(if (stroke.visible) "Hide" else "Show") }
-                    Button(enabled = index < brushStrokes.lastIndex, onClick = {
-                        val item = brushStrokes.removeAt(index)
-                        brushStrokes.add(index + 1, item)
-                        selectedLayerKey.value = "stroke:${index + 1}"
+                    Button(enabled = layerOrder.indexOf(key) < layerOrder.lastIndex, onClick = {
+                        val stackIndex = layerOrder.indexOf(key)
+                        if (stackIndex >= 0 && stackIndex < layerOrder.lastIndex) {
+                            val item = layerOrder.removeAt(stackIndex)
+                            layerOrder.add(stackIndex + 1, item)
+                        }
+                        selectedLayerKey.value = key
                     }) { Text("↑") }
-                    Button(enabled = index > 0, onClick = {
-                        val item = brushStrokes.removeAt(index)
-                        brushStrokes.add(index - 1, item)
-                        selectedLayerKey.value = "stroke:${index - 1}"
+                    Button(enabled = layerOrder.indexOf(key) > 0, onClick = {
+                        val stackIndex = layerOrder.indexOf(key)
+                        if (stackIndex > 0) {
+                            val item = layerOrder.removeAt(stackIndex)
+                            layerOrder.add(stackIndex - 1, item)
+                        }
+                        selectedLayerKey.value = key
                     }) { Text("↓") }
                     Button(onClick = {
                         brushStrokes.removeAt(index)
