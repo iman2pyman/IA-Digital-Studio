@@ -2341,7 +2341,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                             selectedShapeAtDown = currentlySelectedShape
                         } else {
                             shapeResizeCorner = points.indexOfFirst { (hx, hy) ->
-                                kotlin.math.hypot(selectionTouchX - hx, selectionTouchY - hy) <= handleTolerance
+                                kotlin.math.hypot(localTouchX - hx, localTouchY - hy) <= handleTolerance
                             }
                             if (shapeResizeCorner >= 0) selectedShapeAtDown = currentlySelectedShape
                         }
@@ -2385,8 +2385,15 @@ private class PhotoBrushView(context: Context) : View(context) {
                                     2 -> right to top
                                     else -> left to top
                                 }
-                                val movingX = (selectionTouchX + dx).coerceIn(0f, 1f)
-                                val movingY = (selectionTouchY + dy).coerceIn(0f, 1f)
+                                val resizeCenterX = (original.startX + original.endX) / 2f
+                                val resizeCenterY = (original.startY + original.endY) / 2f
+                                val resizeRadians = Math.toRadians(-original.rotation.toDouble())
+                                val resizeCos = kotlin.math.cos(resizeRadians).toFloat()
+                                val resizeSin = kotlin.math.sin(resizeRadians).toFloat()
+                                val currentX = normalizedX(event.x) - resizeCenterX
+                                val currentY = normalizedY(event.y) - resizeCenterY
+                                val movingX = (resizeCenterX + currentX * resizeCos - currentY * resizeSin).coerceIn(0f, 1f)
+                                val movingY = (resizeCenterY + currentX * resizeSin + currentY * resizeCos).coerceIn(0f, 1f)
                                 val minSide = 0.008f
                                 val newX = if (kotlin.math.abs(movingX - opposite.first) < minSide)
                                     opposite.first + if (movingX < opposite.first) -minSide else minSide else movingX
