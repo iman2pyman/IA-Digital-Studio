@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -669,8 +670,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shapes = photoShapes.toList(),
                 layerOrder = layerOrder.toList()
             )
-        if (photoHistory.record(snapshot)) historyRevision.value++
+        // Persist every preview change immediately, but coalesce rapid slider
+        // movements into one undo step after the user pauses editing.
         PhotoEditProjectStore.save(context, asset.uri, snapshot)
+        delay(350)
+        if (photoHistory.record(snapshot)) historyRevision.value++
     }
     val saving = remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(StudioBackground).verticalScroll(rememberScrollState()).padding(18.dp)) {
