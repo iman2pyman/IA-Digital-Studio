@@ -45,7 +45,11 @@ class PhotoLayerOperationsTest {
         )
         val copy = PhotoLayerOperations.duplicateStroke(source, "stroke-copy")
 
-        assertEquals(listOf(0.14f, 0.24f, 0.94f, 0.99f), copy.points)
+        assertEquals(4, copy.points.size)
+        assertEquals(0.14f, copy.points[0], 0.0001f)
+        assertEquals(0.24f, copy.points[1], 0.0001f)
+        assertEquals(0.94f, copy.points[2], 0.0001f)
+        assertEquals(0.99f, copy.points[3], 0.0001f)
         assertEquals(source.color, copy.color)
         assertEquals(source.width, copy.width, 0.0001f)
         assertFalse(copy.locked)
