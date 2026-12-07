@@ -898,6 +898,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         Slider(value = layer.rotation, onValueChange = { overlays[index] = layer.copy(rotation = it) }, valueRange = -180f..180f)
                         Text("Opacity · ${(layer.opacity * 100f).toInt()}%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Slider(value = layer.opacity, onValueChange = { overlays[index] = layer.copy(opacity = it) }, valueRange = 0f..1f)
+                        if (layer.kind == "text") {
+                            Text("Text outline · " + (layer.outlineWidth * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(value = layer.outlineWidth, onValueChange = { overlays[index] = layer.copy(outlineWidth = it) }, valueRange = 0f..0.18f)
+                            Text("Shadow strength · " + (layer.shadowStrength * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(value = layer.shadowStrength, onValueChange = { overlays[index] = layer.copy(shadowStrength = it) }, valueRange = 0f..1f)
+                        }
                         Text("Blend mode", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             listOf(
@@ -1642,7 +1648,6 @@ private class PhotoBrushView(context: Context) : View(context) {
                     layerPaint.textAlign = android.graphics.Paint.Align.CENTER
                     layerPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
                     layerPaint.typeface = android.graphics.Typeface.create(if (item.kind == "sticker") "sans-serif" else "sans-serif-medium", android.graphics.Typeface.BOLD)
-                    layerPaint.setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
                     val metrics = layerPaint.fontMetrics
                     val centerX = rect.left + item.x.coerceIn(0f, 1f) * rect.width()
                     val centerY = rect.top + item.y.coerceIn(0f, 1f) * rect.height()
@@ -1650,6 +1655,19 @@ private class PhotoBrushView(context: Context) : View(context) {
                         .coerceIn(rect.top - metrics.ascent, rect.bottom - metrics.descent)
                     val rotationSave = canvas.save()
                     canvas.rotate(item.rotation.coerceIn(-180f, 180f), centerX, centerY)
+                    if (item.kind == "text" && item.outlineWidth > 0f) {
+                        layerPaint.clearShadowLayer()
+                        layerPaint.style = android.graphics.Paint.Style.STROKE
+                        layerPaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        layerPaint.strokeWidth = layerPaint.textSize * item.outlineWidth.coerceIn(0f, 0.18f)
+                        layerPaint.color = android.graphics.Color.BLACK
+                        canvas.drawText(item.text.take(120), centerX, baseline, layerPaint)
+                    }
+                    layerPaint.style = android.graphics.Paint.Style.FILL
+                    layerPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
+                    layerPaint.alpha = (android.graphics.Color.alpha(layerPaint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
+                    val shadowAlpha = (255f * item.shadowStrength.coerceIn(0f, 1f)).toInt()
+                    if (shadowAlpha > 0) layerPaint.setShadowLayer(5f, 1f, 2f, android.graphics.Color.argb(shadowAlpha, 0, 0, 0)) else layerPaint.clearShadowLayer()
                     canvas.drawText(item.text.take(120), centerX, baseline, layerPaint)
                     canvas.restoreToCount(rotationSave)
                     layerPaint.xfermode = null
@@ -1945,7 +1963,6 @@ private fun drawPhotoLayerStack(
                     if (item.kind == "sticker") "sans-serif" else "sans-serif-medium",
                     android.graphics.Typeface.BOLD
                 )
-                paint.setShadowLayer(paint.textSize * 0.12f, paint.textSize * 0.025f, paint.textSize * 0.04f, android.graphics.Color.BLACK)
                 val metrics = paint.fontMetrics
                 val centerX = item.x.coerceIn(0f, 1f) * width
                 val centerY = item.y.coerceIn(0f, 1f) * height
@@ -1953,6 +1970,19 @@ private fun drawPhotoLayerStack(
                     .coerceIn(-metrics.ascent, height.toFloat() - metrics.descent)
                 val rotationSave = canvas.save()
                 canvas.rotate(item.rotation.coerceIn(-180f, 180f), centerX, centerY)
+                if (item.kind == "text" && item.outlineWidth > 0f) {
+                    paint.clearShadowLayer()
+                    paint.style = android.graphics.Paint.Style.STROKE
+                    paint.strokeJoin = android.graphics.Paint.Join.ROUND
+                    paint.strokeWidth = paint.textSize * item.outlineWidth.coerceIn(0f, 0.18f)
+                    paint.color = android.graphics.Color.BLACK
+                    canvas.drawText(item.text.take(120), centerX, baseline, paint)
+                }
+                paint.style = android.graphics.Paint.Style.FILL
+                paint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
+                paint.alpha = (android.graphics.Color.alpha(paint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
+                val shadowAlpha = (255f * item.shadowStrength.coerceIn(0f, 1f)).toInt()
+                if (shadowAlpha > 0) paint.setShadowLayer(paint.textSize * 0.12f, paint.textSize * 0.025f, paint.textSize * 0.04f, android.graphics.Color.argb(shadowAlpha, 0, 0, 0)) else paint.clearShadowLayer()
                 canvas.drawText(item.text.take(120), centerX, baseline, paint)
                 canvas.restoreToCount(rotationSave)
                 paint.xfermode = null
