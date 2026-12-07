@@ -646,7 +646,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     textSize = (22f * layer.scale).coerceIn(11f, 66f)
                     this.rotation = layer.rotation
                     setTextColor(android.graphics.Color.parseColor(layer.color))
-                    typeface = resolvePhotoTypeface(frame.context, layer.fontFamily, layer.kind)
+                    typeface = resolvePhotoTypeface(frame.context, layer.fontFamily, layer.kind, layer.textStyle)
                     gravity = when (layer.textAlignment) {
                         "LEFT" -> android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.LEFT
                         "RIGHT" -> android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.RIGHT
@@ -924,6 +924,21 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = if (layer.fontFamily == family) StudioViolet else StudioSurface)
                                     ) { Text(label, fontSize = 10.sp) }
+                                }
+                            }
+                            Text("Font emphasis · ضخامت و حالت", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(
+                                    "NORMAL" to "Regular",
+                                    "BOLD" to "Bold",
+                                    "ITALIC" to "Italic",
+                                    "BOLD_ITALIC" to "Bold Italic"
+                                ).forEach { (style, label) ->
+                                    Button(
+                                        onClick = { overlays[index] = layer.copy(textStyle = style) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = if (layer.textStyle == style) StudioViolet else StudioSurface)
+                                    ) { Text(label, fontSize = 9.sp) }
                                 }
                             }
                             Text("Paragraph alignment", color = Color(0xFFAAA9BD), fontSize = 11.sp)
@@ -1428,7 +1443,7 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
     return sat
 }
 
-private fun resolvePhotoTypeface(context: Context, fontFamily: String, kind: String): android.graphics.Typeface {
+private fun resolvePhotoTypeface(context: Context, fontFamily: String, kind: String, textStyle: String = "BOLD"): android.graphics.Typeface {
     val assetPath = when (fontFamily) {
         "VAZIRMATN" -> "fonts/vazirmatn.ttf"
         "NOTO_SANS_ARABIC" -> "fonts/notosansarabic.ttf"
@@ -1444,7 +1459,13 @@ private fun resolvePhotoTypeface(context: Context, fontFamily: String, kind: Str
     val base = assetPath?.let { path ->
         runCatching { android.graphics.Typeface.createFromAsset(context.assets, path) }.getOrNull()
     } ?: android.graphics.Typeface.create(fallbackFamily, android.graphics.Typeface.NORMAL)
-    return android.graphics.Typeface.create(base, android.graphics.Typeface.BOLD)
+    val style = when (normalizePhotoTextStyle(textStyle)) {
+        "NORMAL" -> android.graphics.Typeface.NORMAL
+        "ITALIC" -> android.graphics.Typeface.ITALIC
+        "BOLD_ITALIC" -> android.graphics.Typeface.BOLD_ITALIC
+        else -> android.graphics.Typeface.BOLD
+    }
+    return android.graphics.Typeface.create(base, style)
 }
 
 private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList(), layerOrder: List<String> = emptyList()): Boolean {
@@ -1738,7 +1759,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     }
                     layerPaint.textAlign = android.graphics.Paint.Align.CENTER
                     layerPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
-                    layerPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind)
+                    layerPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind, item.textStyle)
                     val metrics = layerPaint.fontMetrics
                     val centerX = rect.left + item.x.coerceIn(0f, 1f) * rect.width()
                     val centerY = rect.top + item.y.coerceIn(0f, 1f) * rect.height()
