@@ -15,7 +15,7 @@ class PhotoEditHistoryTest {
         val history = PhotoEditHistory(original)
 
         assertTrue(history.record(edited))
-        assertEquals(edited, history.undo())
+        assertEquals(original, history.undo())
         assertEquals(original, history.current())
         assertEquals(edited, history.redo())
         assertEquals(edited, history.current())
