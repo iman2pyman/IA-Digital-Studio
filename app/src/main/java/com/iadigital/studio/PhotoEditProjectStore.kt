@@ -20,6 +20,8 @@ internal data class PhotoOverlayLayer(
     val opacity: Float = 1f,
     val blendMode: String = "NORMAL",
     val color: String = "#FFFFFFFF",
+    val outlineWidth: Float = 0f,
+    val shadowStrength: Float = 1f,
     val visible: Boolean = true
 )
 
@@ -150,6 +152,8 @@ internal object PhotoEditProjectStore {
                             opacity = item.optDouble("opacity", 1.0).toFloat(),
                             blendMode = item.optString("blendMode", "NORMAL"),
                             color = item.optString("color", "#FFFFFFFF"),
+                            outlineWidth = item.optDouble("outlineWidth", 0.0).toFloat(),
+                            shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
                             visible = item.optBoolean("visible", true)
                         )
                     }
@@ -236,6 +240,8 @@ internal object PhotoEditProjectStore {
                         put("opacity", layer.opacity)
                         put("blendMode", layer.blendMode)
                         put("color", layer.color)
+                        put("outlineWidth", layer.outlineWidth)
+                        put("shadowStrength", layer.shadowStrength)
                         put("visible", layer.visible)
                     })
                 }
@@ -302,7 +308,9 @@ internal object PhotoEditProjectStore {
                 rotation = safe(layer.rotation, 0f, -180f, 180f),
                 opacity = safe(layer.opacity, 1f, 0f, 1f),
                 blendMode = normalizePhotoBlendMode(layer.blendMode),
-                color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF"
+                color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
+                outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
+                shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength)
             )
         },
         layerOrder = run {
@@ -324,3 +332,10 @@ internal fun normalizePhotoBlendMode(value: String): String = when (value) {
     "NORMAL", "MULTIPLY", "SCREEN", "OVERLAY", "DARKEN", "LIGHTEN", "ADD" -> value
     else -> "NORMAL"
 }
+
+
+internal fun normalizePhotoTextOutlineWidth(value: Float): Float =
+    (if (value.isFinite()) value else 0f).coerceIn(0f, 0.18f)
+
+internal fun normalizePhotoTextShadowStrength(value: Float): Float =
+    (if (value.isFinite()) value else 1f).coerceIn(0f, 1f)
