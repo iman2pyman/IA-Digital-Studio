@@ -1354,7 +1354,13 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             selectedStrokeIndex >= 0 -> brushStrokes[selectedStrokeIndex].locked
             else -> null
         }
-        if (selectedLayerLocked != null) {
+        val selectedLayerVisible = when {
+            selectedOverlayIndex >= 0 -> overlays[selectedOverlayIndex].visible
+            selectedShapeIndex >= 0 -> photoShapes[selectedShapeIndex].visible
+            selectedStrokeIndex >= 0 -> brushStrokes[selectedStrokeIndex].visible
+            else -> null
+        }
+        if (selectedLayerLocked != null && selectedLayerVisible != null) {
             Text("Selected layer controls · کنترل لایه انتخاب‌شده", color = StudioCyan, fontWeight = FontWeight.Bold)
             Text(
                 when {
@@ -1384,6 +1390,41 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 }, modifier = Modifier.weight(1f)) {
                     Text(if (selectedLayerLocked) "Unlock selected" else "Lock selected")
                 }
+                Button(onClick = {
+                    when {
+                        selectedOverlayIndex >= 0 -> {
+                            val layer = overlays[selectedOverlayIndex]
+                            overlays[selectedOverlayIndex] = layer.copy(visible = !layer.visible)
+                        }
+                        selectedShapeIndex >= 0 -> {
+                            val layer = photoShapes[selectedShapeIndex]
+                            photoShapes[selectedShapeIndex] = layer.copy(visible = !layer.visible)
+                        }
+                        selectedStrokeIndex >= 0 -> {
+                            val layer = brushStrokes[selectedStrokeIndex]
+                            brushStrokes[selectedStrokeIndex] = layer.copy(visible = !layer.visible)
+                        }
+                    }
+                }, modifier = Modifier.weight(1f)) {
+                    Text(if (selectedLayerVisible) "Hide selected" else "Show selected")
+                }
+                Button(
+                    enabled = !selectedLayerLocked,
+                    onClick = {
+                        val key = selectedLayerKey.value.orEmpty()
+                        when {
+                            selectedOverlayIndex >= 0 -> {
+                                val removed = overlays.removeAt(selectedOverlayIndex)
+                                if (selectedOverlayId.value == removed.id) selectedOverlayId.value = null
+                            }
+                            selectedShapeIndex >= 0 -> photoShapes.removeAt(selectedShapeIndex)
+                            selectedStrokeIndex >= 0 -> brushStrokes.removeAt(selectedStrokeIndex)
+                        }
+                        layerOrder.remove(key)
+                        selectedLayerKey.value = null
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Delete selected") }
                 Button(
                     enabled = layerOrder.indexOf(selectedLayerKey.value.orEmpty()) > 0,
                     onClick = {
