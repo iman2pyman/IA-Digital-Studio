@@ -691,6 +691,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 var dragStartLayerY = layer.y
                 var draggedLayerX = layer.x
                 var draggedLayerY = layer.y
+                var dragStarted = false
+                val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
                 label.setOnTouchListener { view, event ->
                     if (layer.locked) {
                         if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
@@ -708,15 +710,19 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             dragStartLayerY = layer.y
                             draggedLayerX = layer.x
                             draggedLayerY = layer.y
+                            dragStarted = false
                             frame.parent?.requestDisallowInterceptTouchEvent(true)
                             true
                         }
                         android.view.MotionEvent.ACTION_MOVE -> {
-                            if (frame.width > 0 && frame.height > 0) {
-                                draggedLayerX = (dragStartLayerX +
-                                    (event.rawX - dragStartRawX) / frame.width).coerceIn(0f, 1f)
-                                draggedLayerY = (dragStartLayerY +
-                                    (event.rawY - dragStartRawY) / frame.height).coerceIn(0f, 1f)
+                            val deltaX = event.rawX - dragStartRawX
+                            val deltaY = event.rawY - dragStartRawY
+                            if (!dragStarted && deltaX * deltaX + deltaY * deltaY >= touchSlop * touchSlop) {
+                                dragStarted = true
+                            }
+                            if (dragStarted && frame.width > 0 && frame.height > 0) {
+                                draggedLayerX = (dragStartLayerX + deltaX / frame.width).coerceIn(0f, 1f)
+                                draggedLayerY = (dragStartLayerY + deltaY / frame.height).coerceIn(0f, 1f)
                                 view.translationX = (draggedLayerX - 0.5f) * frame.width
                                 view.translationY = (draggedLayerY - 0.5f) * frame.height
                             }
@@ -725,10 +731,13 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         android.view.MotionEvent.ACTION_UP -> {
                             selectedOverlayId.value = layer.id
                             selectedLayerKey.value = "overlay:${layer.id}"
-                            val currentIndex = overlays.indexOfFirst { it.id == layer.id }
-                            if (currentIndex >= 0) {
-                                overlays[currentIndex] = overlays[currentIndex].copy(x = draggedLayerX, y = draggedLayerY)
+                            if (dragStarted) {
+                                val currentIndex = overlays.indexOfFirst { it.id == layer.id }
+                                if (currentIndex >= 0) {
+                                    overlays[currentIndex] = overlays[currentIndex].copy(x = draggedLayerX, y = draggedLayerY)
+                                }
                             }
+                            dragStarted = false
                             frame.parent?.requestDisallowInterceptTouchEvent(false)
                             view.performClick()
                             true
@@ -736,6 +745,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         android.view.MotionEvent.ACTION_CANCEL -> {
                             view.translationX = (dragStartLayerX - 0.5f) * frame.width
                             view.translationY = (dragStartLayerY - 0.5f) * frame.height
+                            dragStarted = false
                             frame.parent?.requestDisallowInterceptTouchEvent(false)
                             true
                         }
