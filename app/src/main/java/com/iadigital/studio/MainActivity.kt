@@ -660,7 +660,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 val layer = overlays.firstOrNull { "overlay:${it.id}" == key && it.visible }
                     ?: return@forEach
                 val label = android.widget.TextView(frame.context).apply {
-                    text = layer.text
+                    text = truncatePhotoOverlayText(layer.text)
                     textSize = (22f * layer.scale).coerceIn(11f, 66f)
                     this.rotation = layer.rotation
                     setTextColor(android.graphics.Color.parseColor(layer.color))
@@ -673,6 +673,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     maxWidth = (frame.width * 0.84f).toInt().coerceAtLeast(1)
                     setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
                     maxLines = 4
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     setTextColor(android.graphics.Color.TRANSPARENT)
                     setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
                     isClickable = true
@@ -1962,7 +1963,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                         else -> android.text.Layout.Alignment.ALIGN_CENTER
                     }
                     val layoutWidth = (rect.width() * 0.84f).toInt().coerceAtLeast(1)
-                    val overlayText = item.text.take(120)
+                    val overlayText = truncatePhotoOverlayText(item.text)
                     val textLayout = android.text.StaticLayout.Builder
                         .obtain(overlayText, 0, overlayText.length, textPaint, layoutWidth)
                         .setAlignment(paragraphAlignment)
@@ -1970,6 +1971,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                         .setLineSpacing(textPaint.textSize * item.lineSpacing.coerceIn(-0.25f, 1f), 1f)
                         .setIncludePad(false)
                         .setMaxLines(4)
+                        .setEllipsize(android.text.TextUtils.TruncateAt.END)
                         .build()
                     val centerX = rect.left + item.x.coerceIn(0f, 1f) * rect.width()
                     val centerY = rect.top + item.y.coerceIn(0f, 1f) * rect.height()
@@ -2338,7 +2340,7 @@ private fun drawPhotoLayerStack(
                     else -> android.text.Layout.Alignment.ALIGN_CENTER
                 }
                 val layoutWidth = (width * 0.84f).toInt().coerceAtLeast(1)
-                val overlayText = item.text.take(120)
+                val overlayText = truncatePhotoOverlayText(item.text)
                 val textLayout = android.text.StaticLayout.Builder
                     .obtain(overlayText, 0, overlayText.length, textPaint, layoutWidth)
                     .setAlignment(paragraphAlignment)
@@ -2346,6 +2348,7 @@ private fun drawPhotoLayerStack(
                     .setLineSpacing(textPaint.textSize * item.lineSpacing.coerceIn(-0.25f, 1f), 1f)
                     .setIncludePad(false)
                     .setMaxLines(4)
+                        .setEllipsize(android.text.TextUtils.TruncateAt.END)
                     .build()
                 val centerX = item.x.coerceIn(0f, 1f) * width
                 val centerY = item.y.coerceIn(0f, 1f) * height
