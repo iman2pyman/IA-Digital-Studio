@@ -542,7 +542,16 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         mutableStateListOf<PhotoShapeLayer>().apply { addAll(savedProject.shapes) }
     }
     LaunchedEffect(asset.uri) {
-        if (selectedLayerKey.value == null) {
+        val currentSelectionIsEditable = when {
+            selectedLayerKey.value?.startsWith("overlay:") == true ->
+                overlays.any { "overlay:${it.id}" == selectedLayerKey.value && it.visible && !it.locked }
+            selectedLayerKey.value?.startsWith("shape:") == true ->
+                photoShapes.any { "shape:${it.id}" == selectedLayerKey.value && it.visible && !it.locked }
+            selectedLayerKey.value?.startsWith("stroke:") == true ->
+                brushStrokes.any { "stroke:${it.id}" == selectedLayerKey.value && it.visible && !it.locked }
+            else -> false
+        }
+        if (!currentSelectionIsEditable) {
             val topmostAvailable = layerOrder.asReversed().firstOrNull { key ->
                 when {
                     key.startsWith("overlay:") -> overlays.any { "overlay:${it.id}" == key && it.visible && !it.locked }
