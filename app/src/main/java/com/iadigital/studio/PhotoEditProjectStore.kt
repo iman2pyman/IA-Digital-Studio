@@ -18,6 +18,7 @@ internal data class PhotoOverlayLayer(
     val scale: Float = 1f,
     val rotation: Float = 0f,
     val opacity: Float = 1f,
+    val blendMode: String = "NORMAL",
     val color: String = "#FFFFFFFF",
     val visible: Boolean = true
 )
@@ -147,6 +148,7 @@ internal object PhotoEditProjectStore {
                             scale = item.optDouble("scale", 1.0).toFloat(),
                             rotation = item.optDouble("rotation", 0.0).toFloat(),
                             opacity = item.optDouble("opacity", 1.0).toFloat(),
+                            blendMode = item.optString("blendMode", "NORMAL"),
                             color = item.optString("color", "#FFFFFFFF"),
                             visible = item.optBoolean("visible", true)
                         )
@@ -232,6 +234,7 @@ internal object PhotoEditProjectStore {
                         put("scale", layer.scale)
                         put("rotation", layer.rotation)
                         put("opacity", layer.opacity)
+                        put("blendMode", layer.blendMode)
                         put("color", layer.color)
                         put("visible", layer.visible)
                     })
@@ -298,6 +301,7 @@ internal object PhotoEditProjectStore {
                 scale = safe(layer.scale, 1f, 0.5f, 3f),
                 rotation = safe(layer.rotation, 0f, -180f, 180f),
                 opacity = safe(layer.opacity, 1f, 0f, 1f),
+                blendMode = layer.blendMode.takeIf { it in setOf("NORMAL", "MULTIPLY", "SCREEN", "OVERLAY") } ?: "NORMAL",
                 color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF"
             )
         },
