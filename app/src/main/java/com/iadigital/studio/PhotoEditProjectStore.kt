@@ -17,6 +17,7 @@ internal data class PhotoOverlayLayer(
     val y: Float = 0.5f,
     val scale: Float = 1f,
     val rotation: Float = 0f,
+    val opacity: Float = 1f,
     val color: String = "#FFFFFFFF",
     val visible: Boolean = true
 )
@@ -145,6 +146,7 @@ internal object PhotoEditProjectStore {
                             y = item.optDouble("y", 0.5).toFloat(),
                             scale = item.optDouble("scale", 1.0).toFloat(),
                             rotation = item.optDouble("rotation", 0.0).toFloat(),
+                            opacity = item.optDouble("opacity", 1.0).toFloat(),
                             color = item.optString("color", "#FFFFFFFF"),
                             visible = item.optBoolean("visible", true)
                         )
@@ -229,6 +231,7 @@ internal object PhotoEditProjectStore {
                         put("y", layer.y)
                         put("scale", layer.scale)
                         put("rotation", layer.rotation)
+                        put("opacity", layer.opacity)
                         put("color", layer.color)
                         put("visible", layer.visible)
                     })
@@ -294,6 +297,7 @@ internal object PhotoEditProjectStore {
                 y = safe(layer.y, 0.5f, 0f, 1f),
                 scale = safe(layer.scale, 1f, 0.5f, 3f),
                 rotation = safe(layer.rotation, 0f, -180f, 180f),
+                opacity = safe(layer.opacity, 1f, 0f, 1f),
                 color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF"
             )
         },
