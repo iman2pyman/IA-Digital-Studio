@@ -340,8 +340,8 @@ internal object PhotoEditProjectStore {
                 textAlignment = layer.textAlignment.takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
                 backgroundColor = layer.backgroundColor.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FF000000",
                 backgroundOpacity = safe(layer.backgroundOpacity, 0f, 0f, 1f),
-                backgroundPadding = safe(layer.backgroundPadding, 0.18f, 0f, 0.8f),
-                backgroundCornerRadius = safe(layer.backgroundCornerRadius, 0.22f, 0f, 1f),
+                backgroundPadding = normalizePhotoTextBackgroundPadding(layer.backgroundPadding),
+                backgroundCornerRadius = normalizePhotoTextBackgroundCornerRadius(layer.backgroundCornerRadius),
                 lineSpacing = safe(layer.lineSpacing, 0f, -0.25f, 1f)
             )
         },
@@ -389,3 +389,9 @@ internal fun normalizePhotoTextStyle(value: String): String = when (value.upperc
     "NORMAL", "BOLD", "ITALIC", "BOLD_ITALIC" -> value.uppercase()
     else -> "BOLD"
 }
+
+internal fun normalizePhotoTextBackgroundPadding(value: Float): Float =
+    (if (value.isFinite()) value else 0.18f).coerceIn(0f, 0.8f)
+
+internal fun normalizePhotoTextBackgroundCornerRadius(value: Float): Float =
+    (if (value.isFinite()) value else 0.22f).coerceIn(0f, 1f)
