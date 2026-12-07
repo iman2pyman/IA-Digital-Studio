@@ -907,7 +907,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             Text("Font family", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf("SANS" to "Sans", "SERIF" to "Serif", "MONOSPACE" to "Mono", "CURSIVE" to "Cursive").forEach { (family, label) ->
-                                    Button(onClick = { overlays[index] = layer.copy(fontFamily = family) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)) { Text(label, fontSize = 10.sp) }
+                                    Button(onClick = { overlays[index] = layer.copy(fontFamily = family) }, modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
                                 }
                             }
                             Text("Text outline · " + (layer.outlineWidth * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
