@@ -492,6 +492,17 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val selectedLayerKey = remember(asset.uri) {
         mutableStateOf(savedProject.overlays.lastOrNull()?.id?.let { "overlay:$it" })
     }
+    val layerOrder = remember(asset.uri) {
+        mutableStateListOf<String>().apply {
+            addAll(savedProject.layerOrder.ifEmpty {
+                buildList {
+                    savedProject.brushStrokes.forEach { add("stroke:${it.id}") }
+                    savedProject.shapes.forEach { add("shape:${it.id}") }
+                    savedProject.overlays.forEach { add("overlay:${it.id}") }
+                }
+            })
+        }
+    }
     val brushStrokes = remember(asset.uri) {
         mutableStateListOf<PhotoBrushStroke>().apply { addAll(savedProject.brushStrokes) }
     }
@@ -531,7 +542,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         asset.uri, brightness.value, contrast.value, saturation.value,
         temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, vibrance.value, exposure.value,
         rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value,
-        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList()
+        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList(), layerOrder.toList()
     ) {
         PhotoEditProjectStore.save(
             context, asset.uri,
@@ -558,7 +569,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 jpegQuality = jpegQuality.value,
                 overlays = overlays.toList(),
                 brushStrokes = brushStrokes.toList(),
-                shapes = photoShapes.toList()
+                shapes = photoShapes.toList(),
+                layerOrder = layerOrder.toList()
             )
         )
     }
@@ -601,10 +613,16 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shapes = photoShapes.toList(),
                 shapeMode = shapeMode.value,
                 onStrokeFinished = { stroke ->
-                    if (brushStrokes.size < 100) brushStrokes.add(stroke)
+                    if (brushStrokes.size < 100) {
+                        brushStrokes.add(stroke)
+                        layerOrder.add("stroke:${stroke.id}")
+                    }
                 },
                 onShapeFinished = { shape ->
-                    if (photoShapes.size < 100) photoShapes.add(shape)
+                    if (photoShapes.size < 100) {
+                        photoShapes.add(shape)
+                        layerOrder.add("shape:${shape.id}")
+                    }
                 }
             )
             while (frame.childCount > 3) frame.removeViewAt(frame.childCount - 1)
@@ -780,6 +798,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 onClick = {
                     val layer = PhotoOverlayLayer(text = overlayInput.value.trim())
                     overlays.add(layer)
+                    layerOrder.add("overlay:${layer.id}")
                     selectedOverlayId.value = layer.id
                     selectedLayerKey.value = "overlay:${layer.id}"
                     overlayInput.value = ""
@@ -791,6 +810,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 onClick = {
                     val layer = PhotoOverlayLayer(text = "✨", kind = "sticker", scale = 1.5f)
                     overlays.add(layer)
+                    layerOrder.add("overlay:${layer.id}")
                     selectedOverlayId.value = layer.id
                     selectedLayerKey.value = "overlay:${layer.id}"
                 },
@@ -801,6 +821,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 onClick = {
                     val layer = PhotoOverlayLayer(text = "❤️", kind = "sticker", scale = 1.5f)
                     overlays.add(layer)
+                    layerOrder.add("overlay:${layer.id}")
                     selectedOverlayId.value = layer.id
                     selectedLayerKey.value = "overlay:${layer.id}"
                 },
@@ -838,6 +859,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         }, modifier = Modifier.weight(1f)) { Text("Back") }
                         Button(onClick = {
                             overlays.removeAt(index)
+                            layerOrder.remove("overlay:${layer.id}")
                             if (selectedOverlayId.value == layer.id) {
                                 selectedOverlayId.value = overlays.lastOrNull()?.id
                             }
@@ -856,7 +878,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
         }
         photoShapes.forEachIndexed { index, shape ->
-            val key = "shape:${index}"
+            val key = "shape:${shape.id}"
             Card(
                 modifier = Modifier.fillMaxWidth().clickable { selectedLayerKey.value = key },
                 colors = CardDefaults.cardColors(containerColor = if (selectedLayerKey.value == key) Color(0xFF30264A) else StudioSurface),
@@ -877,13 +899,14 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     }) { Text("↓") }
                     Button(onClick = {
                         photoShapes.removeAt(index)
+                        layerOrder.remove(key)
                         if (selectedLayerKey.value == key) selectedLayerKey.value = null
                     }) { Text("×") }
                 }
             }
         }
         brushStrokes.forEachIndexed { index, stroke ->
-            val key = "stroke:${index}"
+            val key = "stroke:${stroke.id}"
             Card(
                 modifier = Modifier.fillMaxWidth().clickable { selectedLayerKey.value = key },
                 colors = CardDefaults.cardColors(containerColor = if (selectedLayerKey.value == key) Color(0xFF30264A) else StudioSurface),
@@ -904,8 +927,38 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     }) { Text("↓") }
                     Button(onClick = {
                         brushStrokes.removeAt(index)
+                        layerOrder.remove(key)
                         if (selectedLayerKey.value == key) selectedLayerKey.value = null
                     }) { Text("×") }
+                }
+            }
+        }
+        Text("Global layer stack · bottom to top", color = StudioCyan, fontWeight = FontWeight.Bold)
+        Text("Move any text, sticker, shape or brush stroke across layer types.", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+        layerOrder.forEachIndexed { orderIndex, key ->
+            val label = when {
+                key.startsWith("overlay:") -> overlays.firstOrNull { "overlay:${it.id}" == key }?.let {
+                    "${if (it.kind == "sticker") "Sticker" else "Text"} · ${it.text}"
+                }
+                key.startsWith("shape:") -> photoShapes.firstOrNull { "shape:${it.id}" == key }?.let { "Shape · ${it.kind}" }
+                key.startsWith("stroke:") -> brushStrokes.firstOrNull { "stroke:${it.id}" == key }?.let {
+                    if (it.isEraser) "Eraser stroke" else "Brush stroke"
+                }
+                else -> null
+            }
+            if (label != null) {
+                Row(Modifier.fillMaxWidth().background(if (selectedLayerKey.value == key) Color(0xFF30264A) else StudioSurface, RoundedCornerShape(10.dp)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${orderIndex + 1}. $label", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    Button(onClick = { selectedLayerKey.value = key }) { Text("Select") }
+                    Button(enabled = orderIndex > 0, onClick = {
+                        val item = layerOrder.removeAt(orderIndex)
+                        layerOrder.add(orderIndex - 1, item)
+                    }) { Text("↑") }
+                    Button(enabled = orderIndex < layerOrder.lastIndex, onClick = {
+                        val item = layerOrder.removeAt(orderIndex)
+                        layerOrder.add(orderIndex + 1, item)
+                    }) { Text("↓") }
                 }
             }
         }
