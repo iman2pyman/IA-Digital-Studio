@@ -1638,18 +1638,16 @@ private fun editorMatrix(brightness: Float, contrast: Float, saturation: Float, 
 }
 
 private fun resolvePhotoTypeface(context: Context, fontFamily: String, kind: String, textStyle: String = "BOLD"): android.graphics.Typeface {
-    val assetPath = when (fontFamily) {
-        "VAZIRMATN" -> "fonts/vazirmatn.ttf"
-        "NOTO_SANS_ARABIC" -> "fonts/notosansarabic.ttf"
-        "NOTO_NASKH_ARABIC" -> "fonts/notonaskharabic.ttf"
-        else -> null
-    }
-    val fallbackFamily = when (fontFamily) {
+    val normalizedFamily = normalizePhotoTextFontFamily(fontFamily)
+    val assetPath = photoTextFontAssetPath(normalizedFamily)
+    val fallbackFamily = when (normalizedFamily) {
         "SERIF" -> "serif"
         "MONOSPACE" -> "monospace"
         "CURSIVE" -> "cursive"
         else -> if (kind == "sticker") "sans-serif" else "sans-serif-medium"
     }
+    // Android's text renderer supplies per-glyph system fallback for characters
+    // absent from a selected bundled font (for example emoji or Latin symbols).
     val base = assetPath?.let { path ->
         runCatching { android.graphics.Typeface.createFromAsset(context.assets, path) }.getOrNull()
     } ?: android.graphics.Typeface.create(fallbackFamily, android.graphics.Typeface.NORMAL)
