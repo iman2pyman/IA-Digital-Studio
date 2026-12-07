@@ -595,6 +595,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val status = remember(asset.uri) { mutableStateOf("Edits are saved automatically. Original image remains unchanged.") }
     val photoHistory = remember(asset.uri) { PhotoEditHistory(savedProject) }
     val historyRevision = remember(asset.uri) { mutableStateOf(0) }
+    val canUndoPhotoEdit = remember(historyRevision.value) { photoHistory.canUndo }
+    val canRedoPhotoEdit = remember(historyRevision.value) { photoHistory.canRedo }
     val applyHistorySnapshot: (PhotoEditProject) -> Unit = { snapshot ->
         brightness.value = snapshot.brightness
         contrast.value = snapshot.contrast
@@ -677,12 +679,23 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             Text("Photo Editor", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Button(
                 onClick = { photoHistory.undo()?.let(applyHistorySnapshot) },
-                enabled = historyRevision.value >= 0 && photoHistory.canUndo
-            ) { Text("Undo", color = if (photoHistory.canUndo) Color.White else Color.Gray) }
+                onClick = {
+                    photoHistory.undo()?.let {
+                        applyHistorySnapshot(it)
+                        historyRevision.value++
+                    }
+                },
+                enabled = canUndoPhotoEdit
+            ) { Text("Undo", color = if (canUndoPhotoEdit) Color.White else Color.Gray) }
             Button(
-                onClick = { photoHistory.redo()?.let(applyHistorySnapshot) },
-                enabled = historyRevision.value >= 0 && photoHistory.canRedo
-            ) { Text("Redo", color = if (photoHistory.canRedo) Color.White else Color.Gray) }
+                onClick = {
+                    photoHistory.redo()?.let {
+                        applyHistorySnapshot(it)
+                        historyRevision.value++
+                    }
+                },
+                enabled = canRedoPhotoEdit
+            ) { Text("Redo", color = if (canRedoPhotoEdit) Color.White else Color.Gray) }
         }
         AndroidView(factory = { ctx ->
             FrameLayout(ctx).apply {
