@@ -900,21 +900,32 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         Slider(value = layer.opacity, onValueChange = { overlays[index] = layer.copy(opacity = it) }, valueRange = 0f..1f)
                         Text("Blend mode", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            listOf("NORMAL", "MULTIPLY", "SCREEN", "OVERLAY").forEach { mode ->
-                                Button(
-                                    onClick = { overlays[index] = layer.copy(blendMode = mode) },
-                                    modifier = Modifier.weight(1f),
-                                    enabled = layer.blendMode != mode
-                                ) {
-                                    Text(
-                                        when (mode) {
-                                            "MULTIPLY" -> "Mul"
-                                            "SCREEN" -> "Scr"
-                                            "OVERLAY" -> "Ovl"
-                                            else -> "Norm"
-                                        },
-                                        fontSize = 9.sp
-                                    )
+                            listOf(
+                                listOf("NORMAL", "MULTIPLY", "SCREEN", "OVERLAY"),
+                                listOf("DARKEN", "LIGHTEN", "ADD")
+                            ).forEach { modeRow ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    modeRow.forEach { mode ->
+                                        Button(
+                                            onClick = { overlays[index] = layer.copy(blendMode = mode) },
+                                            modifier = Modifier.weight(1f),
+                                            enabled = layer.blendMode != mode
+                                        ) {
+                                            Text(
+                                                when (mode) {
+                                                    "MULTIPLY" -> "Mul"
+                                                    "SCREEN" -> "Scr"
+                                                    "OVERLAY" -> "Ovl"
+                                                    "DARKEN" -> "Dark"
+                                                    "LIGHTEN" -> "Light"
+                                                    "ADD" -> "Add"
+                                                    else -> "Norm"
+                                                },
+                                                fontSize = 9.sp
+                                            )
+                                        }
+                                    }
+                                    if (modeRow.size < 4) Spacer(Modifier.weight((4 - modeRow.size).toFloat()))
                                 }
                             }
                         }
@@ -1534,6 +1545,12 @@ private class PhotoBrushView(context: Context) : View(context) {
         return android.graphics.RectF(left, top, left + displayedWidth, top + displayedHeight)
     }
 
+    override fun onDetachedFromWindow() {
+        backdrop?.takeUnless { it.isRecycled }?.recycle()
+        backdrop = null
+        super.onDetachedFromWindow()
+    }
+
     override fun onDraw(canvas: android.graphics.Canvas) {
         super.onDraw(canvas)
         val rect = imageRect() ?: return
@@ -1617,6 +1634,9 @@ private class PhotoBrushView(context: Context) : View(context) {
                         "MULTIPLY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY)
                         "SCREEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
                         "OVERLAY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.OVERLAY)
+                        "DARKEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DARKEN)
+                        "LIGHTEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.LIGHTEN)
+                        "ADD" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
                         else -> null
                     }
                     layerPaint.textAlign = android.graphics.Paint.Align.CENTER
@@ -1914,6 +1934,9 @@ private fun drawPhotoLayerStack(
                     "MULTIPLY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY)
                     "SCREEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
                     "OVERLAY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.OVERLAY)
+                    "DARKEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DARKEN)
+                    "LIGHTEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.LIGHTEN)
+                    "ADD" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
                     else -> null
                 }
                 paint.textAlign = android.graphics.Paint.Align.CENTER
