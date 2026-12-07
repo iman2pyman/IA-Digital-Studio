@@ -613,6 +613,15 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shapes = photoShapes.toList(),
                 overlays = overlays.toList(),
                 layerOrder = layerOrder.toList(),
+                backdrop = if (frame.width > 0 && frame.height > 0) {
+                    android.graphics.Bitmap.createBitmap(
+                        frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888
+                    ).also { bitmap ->
+                        val backdropCanvas = android.graphics.Canvas(bitmap)
+                        image.draw(backdropCanvas)
+                        frame.getChildAt(1).draw(backdropCanvas)
+                    }
+                } else null,
                 shapeMode = shapeMode.value,
                 onStrokeFinished = { stroke ->
                     if (brushStrokes.size < 100) {
@@ -1383,7 +1392,10 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val toned = applyVibrance(shadowAdjusted, vibrance)
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
-    drawPhotoLayerStack(android.graphics.Canvas(toned), toned.width, toned.height, brushStrokes, shapes, overlays, layerOrder)
+    drawPhotoLayerStack(
+        android.graphics.Canvas(toned), toned.width, toned.height,
+        brushStrokes, shapes, overlays, layerOrder, toned
+    )
     var outputUri: Uri? = null
     var outputCommitted = false
     val values = android.content.ContentValues().apply {
@@ -1458,6 +1470,7 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var layerOrder: List<String> = emptyList()
     private var shapeMode: String = "free"
     private var renderLayers: Boolean = true
+    private var backdrop: android.graphics.Bitmap? = null
     private var onStrokeFinished: (PhotoBrushStroke) -> Unit = {}
     private var onShapeFinished: (PhotoShapeLayer) -> Unit = {}
     private var shapeStartX = 0f
@@ -1486,6 +1499,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         shapeMode: String,
         onStrokeFinished: (PhotoBrushStroke) -> Unit,
         onShapeFinished: (PhotoShapeLayer) -> Unit,
+        backdrop: android.graphics.Bitmap? = null,
         renderLayers: Boolean = true
     ) {
         this.enabled = enabled
@@ -1500,6 +1514,10 @@ private class PhotoBrushView(context: Context) : View(context) {
         this.layerOrder = layerOrder
         this.shapeMode = shapeMode
         this.renderLayers = renderLayers
+        if (this.backdrop !== backdrop) {
+            this.backdrop?.takeUnless { it.isRecycled }?.recycle()
+            this.backdrop = backdrop
+        }
         this.onStrokeFinished = onStrokeFinished
         this.onShapeFinished = onShapeFinished
         isClickable = enabled
@@ -1521,7 +1539,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         val rect = imageRect() ?: return
         val saveCount = canvas.saveLayer(rect, null)
         canvas.clipRect(rect)
-        if (renderLayers) drawAnnotationStack(canvas, rect)
+        if (renderLayers) drawAnnotationStack(canvas, rect, backdrop)
         if (activePoints.size >= 4 && shapeMode == "free") {
             drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth, eraser), rect)
         }
@@ -1531,7 +1549,11 @@ private class PhotoBrushView(context: Context) : View(context) {
         canvas.restoreToCount(saveCount)
     }
 
-    private fun drawAnnotationStack(canvas: android.graphics.Canvas, rect: android.graphics.RectF) {
+    private fun drawAnnotationStack(
+        canvas: android.graphics.Canvas,
+        rect: android.graphics.RectF,
+        backdrop: android.graphics.Bitmap?
+    ) {
         val strokeByKey = strokes.associateBy { "stroke:${it.id}" }
         val shapeByKey = shapes.associateBy { "shape:${it.id}" }
         val overlayByKey = overlays.associateBy { "overlay:${it.id}" }
@@ -1540,6 +1562,7 @@ private class PhotoBrushView(context: Context) : View(context) {
             fallback.filterNot { it in layerOrder }
         val saveCount = canvas.saveLayer(rect, null)
         canvas.clipRect(rect)
+        backdrop?.takeUnless { it.isRecycled }?.let { canvas.drawBitmap(it, 0f, 0f, null) }
         val layerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE
             strokeCap = android.graphics.Paint.Cap.ROUND
@@ -1818,9 +1841,10 @@ private fun drawPhotoLayerStack(
     strokes: List<PhotoBrushStroke>,
     shapes: List<PhotoShapeLayer>,
     overlays: List<PhotoOverlayLayer>,
-    order: List<String>
+    order: List<String>,
+    backdrop: android.graphics.Bitmap
 ) {
-    if (width <= 0 || height <= 0) return
+    if (width <= 0 || height <= 0 || backdrop.isRecycled) return
     val strokeById = strokes.associateBy { "stroke:${it.id}" }
     val shapeById = shapes.associateBy { "shape:${it.id}" }
     val overlayById = overlays.associateBy { "overlay:${it.id}" }
@@ -1828,6 +1852,9 @@ private fun drawPhotoLayerStack(
         (strokes.map { "stroke:${it.id}" } + shapes.map { "shape:${it.id}" } + overlays.map { "overlay:${it.id}" })
             .filterNot { it in order }
     val layerSaveCount = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+    // Blend modes sample the photo inside this offscreen layer. CLEAR erasers
+    // remove only this copied backdrop, revealing the untouched photo below.
+    canvas.drawBitmap(backdrop, 0f, 0f, null)
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
         strokeCap = android.graphics.Paint.Cap.ROUND
