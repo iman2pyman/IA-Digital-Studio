@@ -1072,6 +1072,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             }
                             Text("Shadow strength · " + (layer.shadowStrength * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Slider(value = layer.shadowStrength, onValueChange = { overlays[index] = layer.copy(shadowStrength = it) }, valueRange = 0f..1f)
+                            Text("Shadow blur · " + (layer.shadowBlur * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(value = layer.shadowBlur, onValueChange = { overlays[index] = layer.copy(shadowBlur = it) }, valueRange = 0f..0.5f)
+                            Text("Shadow horizontal offset · " + (layer.shadowOffsetX * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(value = layer.shadowOffsetX, onValueChange = { overlays[index] = layer.copy(shadowOffsetX = it) }, valueRange = -0.5f..0.5f)
+                            Text("Shadow vertical offset · " + (layer.shadowOffsetY * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(value = layer.shadowOffsetY, onValueChange = { overlays[index] = layer.copy(shadowOffsetY = it) }, valueRange = -0.5f..0.5f)
                         }
                         Text("Blend mode", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2207,7 +2213,14 @@ private fun drawPhotoLayerStack(
                 textPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
                 textPaint.alpha = (android.graphics.Color.alpha(textPaint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
                 val shadowAlpha = (255f * item.shadowStrength.coerceIn(0f, 1f)).toInt()
-                if (shadowAlpha > 0) textPaint.setShadowLayer(textPaint.textSize * 0.12f, textPaint.textSize * 0.025f, textPaint.textSize * 0.04f, android.graphics.Color.argb(shadowAlpha, 0, 0, 0)) else textPaint.clearShadowLayer()
+                if (shadowAlpha > 0 && item.shadowBlur > 0f) {
+                    textPaint.setShadowLayer(
+                        textPaint.textSize * item.shadowBlur.coerceIn(0f, 0.5f),
+                        textPaint.textSize * item.shadowOffsetX.coerceIn(-0.5f, 0.5f),
+                        textPaint.textSize * item.shadowOffsetY.coerceIn(-0.5f, 0.5f),
+                        android.graphics.Color.argb(shadowAlpha, 0, 0, 0)
+                    )
+                } else textPaint.clearShadowLayer()
                 textLayout.draw(canvas)
                 canvas.restoreToCount(rotationSave)
                 textPaint.xfermode = null
