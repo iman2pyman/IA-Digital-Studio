@@ -2066,7 +2066,6 @@ private class PhotoBrushView(context: Context) : View(context) {
                     }
                     canvas.restoreToCount(shapeSave)
                 }
-                }
                 overlayByKey.containsKey(key) -> {
                     val item = overlayByKey.getValue(key)
                     if (!item.visible || item.text.isBlank()) return@forEach
