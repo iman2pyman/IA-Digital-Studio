@@ -51,25 +51,35 @@ val studioFontFiles = mapOf(
     "notosansarabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwght%5D.ttf",
     "notonaskharabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
 )
+val studioFontLicenses = mapOf(
+    "OFL-Vazirmatn.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/OFL.txt",
+    "OFL-NotoSansArabic.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/OFL.txt",
+    "OFL-NotoNaskhArabic.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/OFL.txt"
+)
 val studioFontsDirectory = layout.projectDirectory.dir("src/main/assets/fonts")
 
 val downloadStudioFonts by tasks.registering {
     val fontFiles = studioFontFiles.keys.map { studioFontsDirectory.file(it) }
-    outputs.files(fontFiles)
-    outputs.upToDateWhen { fontFiles.all { it.asFile.isFile && it.asFile.length() > 10_000L } }
+    val licenseFiles = studioFontLicenses.keys.map { studioFontsDirectory.file(it) }
+    outputs.files(fontFiles + licenseFiles)
+    outputs.upToDateWhen {
+        fontFiles.all { it.asFile.isFile && it.asFile.length() > 10_000L } &&
+            licenseFiles.all { it.asFile.isFile && it.asFile.length() > 1_000L }
+    }
     doLast {
         val targetDirectory = studioFontsDirectory.asFile
         targetDirectory.mkdirs()
-        studioFontFiles.forEach { (fileName, sourceUrl) ->
+        (studioFontFiles + studioFontLicenses).forEach { (fileName, sourceUrl) ->
+            val minimumSize = if (fileName.endsWith(".ttf")) 10_000L else 1_000L
             val target = targetDirectory.resolve(fileName)
-            if (!target.isFile || target.length() <= 10_000L) {
+            if (!target.isFile || target.length() <= minimumSize) {
                 val temporary = target.resolveSibling("$fileName.download")
                 try {
                     URL(sourceUrl).openStream().use { input ->
                         temporary.outputStream().use { output -> input.copyTo(output) }
                     }
-                    check(temporary.length() > 10_000L) { "Downloaded font is empty or invalid: $fileName" }
-                    temporary.renameTo(target)
+                    check(temporary.length() > minimumSize) { "Downloaded font resource is empty or invalid: $fileName" }
+                    check(temporary.renameTo(target)) { "Could not install font resource: $fileName" }
                 } finally {
                     temporary.delete()
                 }
