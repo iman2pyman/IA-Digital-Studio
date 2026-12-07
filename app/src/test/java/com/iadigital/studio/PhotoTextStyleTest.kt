@@ -28,6 +28,16 @@ class PhotoTextStyleTest {
     }
 
     @Test
+    fun shadowBlurAndOffsetsAreClampedAndUseSafeDefaults() {
+        assertEquals(0.12f, normalizePhotoTextShadowBlur(Float.NaN))
+        assertEquals(0f, normalizePhotoTextShadowBlur(-1f))
+        assertEquals(0.5f, normalizePhotoTextShadowBlur(1f))
+        assertEquals(0f, normalizePhotoTextShadowOffset(Float.NaN))
+        assertEquals(-0.5f, normalizePhotoTextShadowOffset(-1f))
+        assertEquals(0.5f, normalizePhotoTextShadowOffset(1f))
+    }
+
+    @Test
     fun textStyleAcceptsSupportedWeightsAndFallsBackSafely() {
         assertEquals("NORMAL", normalizePhotoTextStyle("normal"))
         assertEquals("BOLD", normalizePhotoTextStyle("BOLD"))
