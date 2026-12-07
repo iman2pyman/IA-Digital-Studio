@@ -1615,7 +1615,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     photoShapes.removeAll { "shape:${it.id}" in deletable }
                     brushStrokes.removeAll { "stroke:${it.id}" in deletable }
                     layerOrder.removeAll { it in deletable }
-                    if (selectedLayerKey.value in deletable) {
+                    if (selectedLayerKey.value?.let { it in deletable } == true) {
                         selectedLayerKey.value = null
                         selectedOverlayId.value = null
                     }
