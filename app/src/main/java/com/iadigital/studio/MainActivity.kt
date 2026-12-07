@@ -610,7 +610,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 imageWidth = image.drawable?.intrinsicWidth ?: 0,
                 imageHeight = image.drawable?.intrinsicHeight ?: 0,
                 strokes = brushStrokes.toList(),
-                shapes = emptyList(),
+                shapes = photoShapes.toList(),
+                overlays = overlays.toList(),
+                layerOrder = layerOrder.toList(),
                 shapeMode = shapeMode.value,
                 onStrokeFinished = { stroke ->
                     if (brushStrokes.size < 100) {
@@ -624,61 +626,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         layerOrder.add("shape:${shape.id}")
                     }
                 },
-                renderLayers = false
+                renderLayers = true
             )
             while (frame.childCount > 3) frame.removeViewAt(frame.childCount - 1)
-            val annotationLayout = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-            layerOrder.forEach { key ->
-                when {
-                    key.startsWith("stroke:") -> {
-                        val stroke = brushStrokes.firstOrNull { "stroke:${it.id}" == key && it.visible }
-                        if (stroke != null) {
-                            val layerView = PhotoBrushView(frame.context)
-                            layerView.setBrushState(
-                                enabled = false,
-                                color = stroke.color,
-                                strokeWidth = stroke.width,
-                                eraser = stroke.isEraser,
-                                imageWidth = image.drawable?.intrinsicWidth ?: 0,
-                                imageHeight = image.drawable?.intrinsicHeight ?: 0,
-                                strokes = listOf(stroke),
-                                shapes = emptyList(),
-                                shapeMode = "free",
-                                onStrokeFinished = {},
-                                onShapeFinished = {},
-                                renderLayers = true
-                            )
-                            frame.addView(layerView, FrameLayout.LayoutParams(annotationLayout))
-                        }
-                    }
-                    key.startsWith("shape:") -> {
-                        val shape = photoShapes.firstOrNull { "shape:${it.id}" == key && it.visible }
-                        if (shape != null) {
-                            val layerView = PhotoBrushView(frame.context)
-                            layerView.setBrushState(
-                                enabled = false,
-                                color = shape.color,
-                                strokeWidth = shape.width,
-                                eraser = false,
-                                imageWidth = image.drawable?.intrinsicWidth ?: 0,
-                                imageHeight = image.drawable?.intrinsicHeight ?: 0,
-                                strokes = emptyList(),
-                                shapes = listOf(shape),
-                                shapeMode = "free",
-                                onStrokeFinished = {},
-                                onShapeFinished = {},
-                                renderLayers = true
-                            )
-                            frame.addView(layerView, FrameLayout.LayoutParams(annotationLayout))
-                        }
-                    }
-                    key.startsWith("overlay:") -> {
-                        val layer = overlays.firstOrNull { "overlay:${it.id}" == key && it.visible }
-                            ?: return@forEach
-                        val label = android.widget.TextView(frame.context).apply {
+            overlays.filter { it.visible }.forEach { layer ->
+                val label = android.widget.TextView(frame.context).apply {
                     text = layer.text
                     textSize = (22f * layer.scale).coerceIn(11f, 66f)
                     setTextColor(android.graphics.Color.parseColor(layer.color))
@@ -688,6 +640,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     )
                     setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
                     maxLines = 3
+                    alpha = 0f
+                    isClickable = true
                 }
                 val params = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -730,10 +684,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                             selectedLayerKey.value = "overlay:${layer.id}"
                             val currentIndex = overlays.indexOfFirst { it.id == layer.id }
                             if (currentIndex >= 0) {
-                                overlays[currentIndex] = overlays[currentIndex].copy(
-                                    x = draggedLayerX,
-                                    y = draggedLayerY
-                                )
+                                overlays[currentIndex] = overlays[currentIndex].copy(x = draggedLayerX, y = draggedLayerY)
                             }
                             frame.parent?.requestDisallowInterceptTouchEvent(false)
                             view.performClick()
@@ -748,9 +699,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         else -> false
                     }
                 }
-                        frame.addView(label, params)
-                    }
-                }
+                frame.addView(label, params)
             }
         }, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
         Text("Drawing & retouch", color = StudioCyan, fontWeight = FontWeight.Bold)
@@ -1459,6 +1408,8 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var imageHeight = 0
     private var strokes: List<PhotoBrushStroke> = emptyList()
     private var shapes: List<PhotoShapeLayer> = emptyList()
+    private var overlays: List<PhotoOverlayLayer> = emptyList()
+    private var layerOrder: List<String> = emptyList()
     private var shapeMode: String = "free"
     private var renderLayers: Boolean = true
     private var onStrokeFinished: (PhotoBrushStroke) -> Unit = {}
@@ -1484,6 +1435,8 @@ private class PhotoBrushView(context: Context) : View(context) {
         imageHeight: Int,
         strokes: List<PhotoBrushStroke>,
         shapes: List<PhotoShapeLayer>,
+        overlays: List<PhotoOverlayLayer>,
+        layerOrder: List<String>,
         shapeMode: String,
         onStrokeFinished: (PhotoBrushStroke) -> Unit,
         onShapeFinished: (PhotoShapeLayer) -> Unit,
@@ -1497,6 +1450,8 @@ private class PhotoBrushView(context: Context) : View(context) {
         this.imageHeight = imageHeight
         this.strokes = strokes
         this.shapes = shapes
+        this.overlays = overlays
+        this.layerOrder = layerOrder
         this.shapeMode = shapeMode
         this.renderLayers = renderLayers
         this.onStrokeFinished = onStrokeFinished
@@ -1520,16 +1475,86 @@ private class PhotoBrushView(context: Context) : View(context) {
         val rect = imageRect() ?: return
         val saveCount = canvas.saveLayer(rect, null)
         canvas.clipRect(rect)
-        if (renderLayers) {
-            strokes.filter { it.visible }.forEach { drawStroke(canvas, it, rect) }
-            shapes.filter { it.visible }.forEach { drawShape(canvas, it, rect) }
-        }
+        if (renderLayers) drawAnnotationStack(canvas, rect)
         if (activePoints.size >= 4 && shapeMode == "free") {
             drawStroke(canvas, PhotoBrushStroke(activePoints.toList(), color, strokeWidth, eraser), rect)
         }
         if (shapeInProgress && shapeMode != "free") {
             drawShape(canvas, PhotoShapeLayer(shapeMode, shapeStartX, shapeStartY, shapeEndX, shapeEndY, color, strokeWidth), rect)
         }
+        canvas.restoreToCount(saveCount)
+    }
+
+    private fun drawAnnotationStack(canvas: android.graphics.Canvas, rect: android.graphics.RectF) {
+        val strokeByKey = strokes.associateBy { "stroke:${it.id}" }
+        val shapeByKey = shapes.associateBy { "shape:${it.id}" }
+        val overlayByKey = overlays.associateBy { "overlay:${it.id}" }
+        val fallback = strokes.map { "stroke:${it.id}" } + shapes.map { "shape:${it.id}" } + overlays.map { "overlay:${it.id}" }
+        val keys = layerOrder.filter { it in strokeByKey || it in shapeByKey || it in overlayByKey }.distinct() +
+            fallback.filterNot { it in layerOrder }
+        val saveCount = canvas.saveLayer(rect, null)
+        canvas.clipRect(rect)
+        val layerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+        keys.forEach { key ->
+            when {
+                strokeByKey.containsKey(key) -> {
+                    val stroke = strokeByKey.getValue(key)
+                    if (!stroke.visible || stroke.points.size < 4) return@forEach
+                    layerPaint.xfermode = if (stroke.isEraser) android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) else null
+                    layerPaint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }.getOrDefault(android.graphics.Color.WHITE)
+                    layerPaint.strokeWidth = (minOf(rect.width(), rect.height()) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+                    val path = android.graphics.Path().apply {
+                        moveTo(rect.left + stroke.points[0] * rect.width(), rect.top + stroke.points[1] * rect.height())
+                        var index = 2
+                        while (index + 1 < stroke.points.size) {
+                            lineTo(rect.left + stroke.points[index] * rect.width(), rect.top + stroke.points[index + 1] * rect.height())
+                            index += 2
+                        }
+                    }
+                    canvas.drawPath(path, layerPaint)
+                    layerPaint.xfermode = null
+                }
+                shapeByKey.containsKey(key) -> {
+                    val shape = shapeByKey.getValue(key)
+                    if (!shape.visible) return@forEach
+                    layerPaint.xfermode = null
+                    layerPaint.color = runCatching { android.graphics.Color.parseColor(shape.color) }.getOrDefault(android.graphics.Color.WHITE)
+                    layerPaint.strokeWidth = (minOf(rect.width(), rect.height()) * shape.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
+                    val x1 = rect.left + shape.startX * rect.width()
+                    val y1 = rect.top + shape.startY * rect.height()
+                    val x2 = rect.left + shape.endX * rect.width()
+                    val y2 = rect.top + shape.endY * rect.height()
+                    val bounds = android.graphics.RectF(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2), maxOf(y1, y2))
+                    when (shape.kind) {
+                        "line" -> canvas.drawLine(x1, y1, x2, y2, layerPaint)
+                        "rect" -> canvas.drawRect(bounds, layerPaint)
+                        "ellipse" -> canvas.drawOval(bounds, layerPaint)
+                    }
+                }
+                overlayByKey.containsKey(key) -> {
+                    val item = overlayByKey.getValue(key)
+                    if (!item.visible || item.text.isBlank()) return@forEach
+                    layerPaint.xfermode = null
+                    layerPaint.style = android.graphics.Paint.Style.FILL
+                    layerPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
+                    layerPaint.textAlign = android.graphics.Paint.Align.CENTER
+                    layerPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
+                    layerPaint.typeface = android.graphics.Typeface.create(if (item.kind == "sticker") "sans-serif" else "sans-serif-medium", android.graphics.Typeface.BOLD)
+                    layerPaint.setShadowLayer(5f, 1f, 2f, android.graphics.Color.BLACK)
+                    val metrics = layerPaint.fontMetrics
+                    val baseline = (rect.top + item.y.coerceIn(0f, 1f) * rect.height() - (metrics.ascent + metrics.descent) / 2f)
+                        .coerceIn(rect.top - metrics.ascent, rect.bottom - metrics.descent)
+                    canvas.drawText(item.text.take(120), rect.left + item.x.coerceIn(0f, 1f) * rect.width(), baseline, layerPaint)
+                    layerPaint.clearShadowLayer()
+                    layerPaint.style = android.graphics.Paint.Style.STROKE
+                }
+            }
+        }
+        layerPaint.xfermode = null
         canvas.restoreToCount(saveCount)
     }
 
