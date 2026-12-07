@@ -980,6 +980,18 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                 onValueChange = { overlays[index] = layer.copy(backgroundOpacity = it) },
                                 valueRange = 0f..1f
                             )
+                            Text("Background padding · " + (layer.backgroundPadding * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(
+                                value = layer.backgroundPadding,
+                                onValueChange = { overlays[index] = layer.copy(backgroundPadding = it) },
+                                valueRange = 0f..0.8f
+                            )
+                            Text("Background corner radius · " + (layer.backgroundCornerRadius * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(
+                                value = layer.backgroundCornerRadius,
+                                onValueChange = { overlays[index] = layer.copy(backgroundCornerRadius = it) },
+                                valueRange = 0f..1f
+                            )
                             Text("Line spacing · " + (layer.lineSpacing * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Slider(
                                 value = layer.lineSpacing,
@@ -2101,15 +2113,16 @@ private fun drawPhotoLayerStack(
                     textPaint.alpha = (android.graphics.Color.alpha(backgroundColor) * item.backgroundOpacity.coerceIn(0f, 1f) * item.opacity.coerceIn(0f, 1f)).toInt()
                     val left = (0 until textLayout.lineCount).minOfOrNull { textLayout.getLineLeft(it) } ?: 0f
                     val right = (0 until textLayout.lineCount).maxOfOrNull { textLayout.getLineRight(it) } ?: 0f
-                    val horizontalPadding = textPaint.textSize * 0.34f
-                    val verticalPadding = textPaint.textSize * 0.18f
+                    val horizontalPadding = textPaint.textSize * item.backgroundPadding.coerceIn(0f, 0.8f)
+                    val verticalPadding = textPaint.textSize * item.backgroundPadding.coerceIn(0f, 0.8f) * 0.55f
                     val backgroundBounds = android.graphics.RectF(
                         left - horizontalPadding,
                         -verticalPadding,
                         right + horizontalPadding,
                         textLayout.height + verticalPadding
                     )
-                    canvas.drawRoundRect(backgroundBounds, textPaint.textSize * 0.22f, textPaint.textSize * 0.22f, textPaint)
+                    val cornerRadius = textPaint.textSize * item.backgroundCornerRadius.coerceIn(0f, 1f)
+                    canvas.drawRoundRect(backgroundBounds, cornerRadius, cornerRadius, textPaint)
                 }
                 if (item.kind == "text" && item.outlineWidth > 0f) {
                     textPaint.clearShadowLayer()
