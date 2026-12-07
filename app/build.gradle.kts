@@ -48,7 +48,7 @@ dependencies {
 
 val studioFontFiles = mapOf(
     "vazirmatn.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf",
-    "notosansarabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwght%5D.ttf",
+    "notosansarabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf",
     "notonaskharabic.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf"
 )
 val studioFontLicenses = mapOf(
