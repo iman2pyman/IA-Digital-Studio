@@ -23,6 +23,9 @@ internal data class PhotoOverlayLayer(
     val outlineWidth: Float = 0f,
     val outlineColor: String = "#FF000000",
     val shadowStrength: Float = 1f,
+    val shadowBlur: Float = 0.12f,
+    val shadowOffsetX: Float = 0.025f,
+    val shadowOffsetY: Float = 0.04f,
     val fontFamily: String = "SANS",
     val textStyle: String = "BOLD",
     val textAlignment: String = "CENTER",
@@ -164,6 +167,9 @@ internal object PhotoEditProjectStore {
                             outlineWidth = item.optDouble("outlineWidth", 0.0).toFloat(),
                             outlineColor = item.optString("outlineColor", "#FF000000"),
                             shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
+                            shadowBlur = item.optDouble("shadowBlur", 0.12).toFloat(),
+                            shadowOffsetX = item.optDouble("shadowOffsetX", 0.025).toFloat(),
+                            shadowOffsetY = item.optDouble("shadowOffsetY", 0.04).toFloat(),
                             fontFamily = normalizePhotoTextFontFamily(item.optString("fontFamily", "SANS")),
                             textStyle = normalizePhotoTextStyle(item.optString("textStyle", "BOLD")),
                             textAlignment = item.optString("textAlignment", "CENTER").takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
@@ -261,6 +267,9 @@ internal object PhotoEditProjectStore {
                         put("outlineWidth", layer.outlineWidth)
                         put("outlineColor", layer.outlineColor)
                         put("shadowStrength", layer.shadowStrength)
+                        put("shadowBlur", layer.shadowBlur)
+                        put("shadowOffsetX", layer.shadowOffsetX)
+                        put("shadowOffsetY", layer.shadowOffsetY)
                         put("fontFamily", layer.fontFamily)
                         put("textStyle", layer.textStyle)
                         put("textAlignment", layer.textAlignment)
@@ -339,6 +348,9 @@ internal object PhotoEditProjectStore {
                 outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
                 outlineColor = normalizePhotoTextColor(layer.outlineColor, "#FF000000"),
                 shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength),
+                shadowBlur = normalizePhotoTextShadowBlur(layer.shadowBlur),
+                shadowOffsetX = normalizePhotoTextShadowOffset(layer.shadowOffsetX),
+                shadowOffsetY = normalizePhotoTextShadowOffset(layer.shadowOffsetY),
                 fontFamily = normalizePhotoTextFontFamily(layer.fontFamily),
                 textStyle = normalizePhotoTextStyle(layer.textStyle),
                 textAlignment = layer.textAlignment.takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
@@ -377,6 +389,12 @@ internal fun normalizePhotoTextColor(value: String, fallback: String = "#FFFFFFF
     value.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) }?.uppercase()
         ?: fallback.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) }?.uppercase()
         ?: "#FFFFFFFF"
+
+internal fun normalizePhotoTextShadowBlur(value: Float): Float =
+    (if (value.isFinite()) value else 0.12f).coerceIn(0f, 0.5f)
+
+internal fun normalizePhotoTextShadowOffset(value: Float): Float =
+    (if (value.isFinite()) value else 0f).coerceIn(-0.5f, 0.5f)
 
 internal fun normalizePhotoTextShadowStrength(value: Float): Float =
     (if (value.isFinite()) value else 1f).coerceIn(0f, 1f)
