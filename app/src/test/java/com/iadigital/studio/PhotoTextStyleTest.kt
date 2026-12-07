@@ -28,6 +28,13 @@ class PhotoTextStyleTest {
     }
 
     @Test
+    fun optionalGradientColorsPreserveValidArgbAndDisableInvalidValues() {
+        assertEquals("#FFFF00AA", normalizeOptionalPhotoTextColor("#ffff00aa"))
+        assertEquals("", normalizeOptionalPhotoTextColor(""))
+        assertEquals("", normalizeOptionalPhotoTextColor("invalid"))
+    }
+
+    @Test
     fun shadowBlurAndOffsetsAreClampedAndUseSafeDefaults() {
         assertEquals(0.12f, normalizePhotoTextShadowBlur(Float.NaN))
         assertEquals(0f, normalizePhotoTextShadowBlur(-1f))
