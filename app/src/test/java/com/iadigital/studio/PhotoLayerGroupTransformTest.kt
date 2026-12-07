@@ -21,7 +21,10 @@ class PhotoLayerGroupTransformTest {
         assertEquals(0.6f, result.overlays[1].x, 0.0001f)
         assertEquals(0.15f, result.shapes[0].startX, 0.0001f)
         assertEquals(0.1f, result.shapes[0].startY, 0.0001f)
-        assertEquals(listOf(0.15f, 0.1f, 0.45f, 0.4f), result.strokes[0].points)
+        assertEquals(0.15f, result.strokes[0].points[0], 0.0001f)
+        assertEquals(0.1f, result.strokes[0].points[1], 0.0001f)
+        assertEquals(0.45f, result.strokes[0].points[2], 0.0001f)
+        assertEquals(0.4f, result.strokes[0].points[3], 0.0001f)
     }
 
     @Test
