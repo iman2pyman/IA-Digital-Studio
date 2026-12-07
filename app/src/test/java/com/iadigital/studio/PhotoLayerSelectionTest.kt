@@ -20,6 +20,10 @@ class PhotoLayerSelectionTest {
         val selected = PhotoLayerSelection.toggleMany(emptySet(), members)
         assertEquals(linkedSetOf("overlay:a", "shape:b", "stroke:c"), selected)
         assertEquals(emptySet<String>(), PhotoLayerSelection.toggleMany(selected, members))
+        assertEquals(
+            linkedSetOf("overlay:a", "shape:b", "stroke:c"),
+            PhotoLayerSelection.toggleMany(setOf("overlay:a"), members)
+        )
     }
 
     @Test
