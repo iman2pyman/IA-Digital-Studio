@@ -137,8 +137,7 @@ internal object PhotoEditProjectStore {
                             isEraser = item.optBoolean("isEraser", false),
                             visible = item.optBoolean("visible", true),
                             id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
-                            locked = item.optBoolean("locked", false),
-                            rotation = item.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f)
+                            locked = item.optBoolean("locked", false)
                         )
                     }
                 }.orEmpty(),
@@ -155,7 +154,8 @@ internal object PhotoEditProjectStore {
                             width = item.optDouble("width", 0.008).toFloat(),
                             visible = item.optBoolean("visible", true),
                             id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
-                            locked = item.optBoolean("locked", false)
+                            locked = item.optBoolean("locked", false),
+                            rotation = item.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f)
                         )
                     }
                 }.orEmpty(),
