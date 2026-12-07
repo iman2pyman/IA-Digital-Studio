@@ -455,3 +455,12 @@ internal fun normalizePhotoTextBackgroundPadding(value: Float): Float =
 
 internal fun normalizePhotoTextBackgroundCornerRadius(value: Float): Float =
     (if (value.isFinite()) value else 0.22f).coerceIn(0f, 1f)
+
+
+/** Truncates by Unicode code point so a limit never splits a surrogate pair. */
+internal fun truncatePhotoOverlayText(value: String, maxCodePoints: Int = 120): String {
+    if (maxCodePoints <= 0) return ""
+    val codePointCount = value.codePointCount(0, value.length)
+    if (codePointCount <= maxCodePoints) return value
+    return value.substring(0, value.offsetByCodePoints(0, maxCodePoints))
+}
