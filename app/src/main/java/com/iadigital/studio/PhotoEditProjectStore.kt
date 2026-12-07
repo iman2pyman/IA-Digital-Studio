@@ -21,6 +21,7 @@ internal data class PhotoOverlayLayer(
     val blendMode: String = "NORMAL",
     val color: String = "#FFFFFFFF",
     val outlineWidth: Float = 0f,
+    val outlineColor: String = "#FF000000",
     val shadowStrength: Float = 1f,
     val fontFamily: String = "SANS",
     val textStyle: String = "BOLD",
@@ -161,6 +162,7 @@ internal object PhotoEditProjectStore {
                             blendMode = item.optString("blendMode", "NORMAL"),
                             color = item.optString("color", "#FFFFFFFF"),
                             outlineWidth = item.optDouble("outlineWidth", 0.0).toFloat(),
+                            outlineColor = item.optString("outlineColor", "#FF000000"),
                             shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
                             fontFamily = normalizePhotoTextFontFamily(item.optString("fontFamily", "SANS")),
                             textStyle = normalizePhotoTextStyle(item.optString("textStyle", "BOLD")),
@@ -257,6 +259,7 @@ internal object PhotoEditProjectStore {
                         put("blendMode", layer.blendMode)
                         put("color", layer.color)
                         put("outlineWidth", layer.outlineWidth)
+                        put("outlineColor", layer.outlineColor)
                         put("shadowStrength", layer.shadowStrength)
                         put("fontFamily", layer.fontFamily)
                         put("textStyle", layer.textStyle)
@@ -334,6 +337,7 @@ internal object PhotoEditProjectStore {
                 blendMode = normalizePhotoBlendMode(layer.blendMode),
                 color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
                 outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
+                outlineColor = normalizePhotoTextColor(layer.outlineColor, "#FF000000"),
                 shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength),
                 fontFamily = normalizePhotoTextFontFamily(layer.fontFamily),
                 textStyle = normalizePhotoTextStyle(layer.textStyle),
@@ -368,6 +372,11 @@ internal fun normalizePhotoBlendMode(value: String): String = when (value) {
 
 internal fun normalizePhotoTextOutlineWidth(value: Float): Float =
     (if (value.isFinite()) value else 0f).coerceIn(0f, 0.18f)
+
+internal fun normalizePhotoTextColor(value: String, fallback: String = "#FFFFFFFF"): String =
+    value.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) }?.uppercase()
+        ?: fallback.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) }?.uppercase()
+        ?: "#FFFFFFFF"
 
 internal fun normalizePhotoTextShadowStrength(value: Float): Float =
     (if (value.isFinite()) value else 1f).coerceIn(0f, 1f)
