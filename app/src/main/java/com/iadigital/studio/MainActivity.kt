@@ -541,6 +541,20 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val photoShapes = remember(asset.uri) {
         mutableStateListOf<PhotoShapeLayer>().apply { addAll(savedProject.shapes) }
     }
+    LaunchedEffect(asset.uri) {
+        if (selectedLayerKey.value == null) {
+            val topmostAvailable = layerOrder.asReversed().firstOrNull { key ->
+                when {
+                    key.startsWith("overlay:") -> overlays.any { "overlay:${it.id}" == key && it.visible && !it.locked }
+                    key.startsWith("shape:") -> photoShapes.any { "shape:${it.id}" == key && it.visible && !it.locked }
+                    key.startsWith("stroke:") -> brushStrokes.any { "stroke:${it.id}" == key && it.visible && !it.locked }
+                    else -> false
+                }
+            }
+            selectedLayerKey.value = topmostAvailable
+            selectedOverlayId.value = topmostAvailable?.takeIf { it.startsWith("overlay:") }?.removePrefix("overlay:")
+        }
+    }
     val shapeMode = remember(asset.uri) { mutableStateOf("free") }
     val brushEnabled = remember(asset.uri) { mutableStateOf(false) }
     val brushEraser = remember(asset.uri) { mutableStateOf(false) }
@@ -1479,10 +1493,27 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 else -> null
             }
             if (label != null) {
+                val layerVisible = when {
+                    key.startsWith("overlay:") -> overlays.firstOrNull { "overlay:${it.id}" == key }?.visible ?: false
+                    key.startsWith("shape:") -> photoShapes.firstOrNull { "shape:${it.id}" == key }?.visible ?: false
+                    else -> brushStrokes.firstOrNull { "stroke:${it.id}" == key }?.visible ?: false
+                }
+                val layerLocked = when {
+                    key.startsWith("overlay:") -> overlays.firstOrNull { "overlay:${it.id}" == key }?.locked ?: false
+                    key.startsWith("shape:") -> photoShapes.firstOrNull { "shape:${it.id}" == key }?.locked ?: false
+                    else -> brushStrokes.firstOrNull { "stroke:${it.id}" == key }?.locked ?: false
+                }
                 Row(Modifier.fillMaxWidth().background(if (selectedLayerKey.value == key) Color(0xFF30264A) else StudioSurface, RoundedCornerShape(10.dp)).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${orderIndex + 1}. $label", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                    Button(onClick = { selectedLayerKey.value = key }) { Text("Select") }
+                    Column(Modifier.weight(1f)) {
+                        Text("${orderIndex + 1}. $label", color = if (layerVisible) Color.White else Color(0xFF888899), fontSize = 12.sp)
+                        Text(listOf(if (layerVisible) "Visible" else "Hidden", if (layerLocked) "Locked" else "Unlocked").joinToString(" · "),
+                            color = Color(0xFFAAA9BD), fontSize = 10.sp)
+                    }
+                    Button(onClick = {
+                        selectedLayerKey.value = key
+                        selectedOverlayId.value = key.takeIf { it.startsWith("overlay:") }?.removePrefix("overlay:")
+                    }) { Text("Select") }
                     Button(enabled = orderIndex > 0, onClick = {
                         val item = layerOrder.removeAt(orderIndex)
                         layerOrder.add(orderIndex - 1, item)
