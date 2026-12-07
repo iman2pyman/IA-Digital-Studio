@@ -1531,6 +1531,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     val stroke = strokeByKey.getValue(key)
                     if (!stroke.visible || stroke.points.size < 4) return@forEach
                     layerPaint.xfermode = if (stroke.isEraser) android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) else null
+                    layerPaint.alpha = 255
                     layerPaint.color = runCatching { android.graphics.Color.parseColor(stroke.color) }.getOrDefault(android.graphics.Color.WHITE)
                     layerPaint.strokeWidth = (minOf(rect.width(), rect.height()) * stroke.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
                     val path = android.graphics.Path().apply {
@@ -1548,6 +1549,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     val shape = shapeByKey.getValue(key)
                     if (!shape.visible) return@forEach
                     layerPaint.xfermode = null
+                    layerPaint.alpha = 255
                     layerPaint.color = runCatching { android.graphics.Color.parseColor(shape.color) }.getOrDefault(android.graphics.Color.WHITE)
                     layerPaint.strokeWidth = (minOf(rect.width(), rect.height()) * shape.width.coerceIn(0.001f, 0.05f)).coerceAtLeast(1f)
                     val x1 = rect.left + shape.startX * rect.width()
@@ -1567,6 +1569,7 @@ private class PhotoBrushView(context: Context) : View(context) {
                     layerPaint.xfermode = null
                     layerPaint.style = android.graphics.Paint.Style.FILL
                     layerPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
+                    layerPaint.alpha = (android.graphics.Color.alpha(layerPaint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
                     layerPaint.textAlign = android.graphics.Paint.Align.CENTER
                     layerPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
                     layerPaint.typeface = android.graphics.Typeface.create(if (item.kind == "sticker") "sans-serif" else "sans-serif-medium", android.graphics.Typeface.BOLD)
