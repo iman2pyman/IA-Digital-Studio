@@ -1,0 +1,23 @@
+package com.iadigital.studio
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PhotoTextStyleTest {
+
+    @Test
+    fun outlineWidthIsClampedAndNonFiniteValuesUseSafeDefault() {
+        assertEquals(0f, normalizePhotoTextOutlineWidth(Float.NaN))
+        assertEquals(0f, normalizePhotoTextOutlineWidth(-0.2f))
+        assertEquals(0.18f, normalizePhotoTextOutlineWidth(0.5f))
+        assertEquals(0.08f, normalizePhotoTextOutlineWidth(0.08f))
+    }
+
+    @Test
+    fun shadowStrengthIsClampedAndNonFiniteValuesUseSafeDefault() {
+        assertEquals(1f, normalizePhotoTextShadowStrength(Float.NaN))
+        assertEquals(0f, normalizePhotoTextShadowStrength(-1f))
+        assertEquals(1f, normalizePhotoTextShadowStrength(2f))
+        assertEquals(0.4f, normalizePhotoTextShadowStrength(0.4f))
+    }
+}
