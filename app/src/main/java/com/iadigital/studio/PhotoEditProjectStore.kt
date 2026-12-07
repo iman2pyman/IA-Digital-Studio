@@ -23,6 +23,7 @@ internal data class PhotoOverlayLayer(
     val outlineWidth: Float = 0f,
     val shadowStrength: Float = 1f,
     val fontFamily: String = "SANS",
+    val textStyle: String = "BOLD",
     val textAlignment: String = "CENTER",
     val backgroundColor: String = "#FF000000",
     val backgroundOpacity: Float = 0f,
@@ -160,6 +161,7 @@ internal object PhotoEditProjectStore {
                             outlineWidth = item.optDouble("outlineWidth", 0.0).toFloat(),
                             shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
                             fontFamily = normalizePhotoTextFontFamily(item.optString("fontFamily", "SANS")),
+                            textStyle = normalizePhotoTextStyle(item.optString("textStyle", "BOLD")),
                             textAlignment = item.optString("textAlignment", "CENTER").takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
                             backgroundColor = item.optString("backgroundColor", "#FF000000").takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FF000000",
                             backgroundOpacity = item.optDouble("backgroundOpacity", 0.0).toFloat(),
@@ -253,6 +255,7 @@ internal object PhotoEditProjectStore {
                         put("outlineWidth", layer.outlineWidth)
                         put("shadowStrength", layer.shadowStrength)
                         put("fontFamily", layer.fontFamily)
+                        put("textStyle", layer.textStyle)
                         put("textAlignment", layer.textAlignment)
                         put("backgroundColor", layer.backgroundColor)
                         put("backgroundOpacity", layer.backgroundOpacity)
@@ -327,6 +330,7 @@ internal object PhotoEditProjectStore {
                 outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
                 shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength),
                 fontFamily = normalizePhotoTextFontFamily(layer.fontFamily),
+                textStyle = normalizePhotoTextStyle(layer.textStyle),
                 textAlignment = layer.textAlignment.takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
                 backgroundColor = layer.backgroundColor.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FF000000",
                 backgroundOpacity = safe(layer.backgroundOpacity, 0f, 0f, 1f),
@@ -369,4 +373,11 @@ internal fun normalizePhotoTextFontFamily(value: String): String = when (value.u
     "MONOSPACE" -> "MONOSPACE"
     "CURSIVE" -> "CURSIVE"
     else -> "SANS"
+}
+
+
+/** Normalizes persisted text emphasis without changing legacy bold rendering. */
+internal fun normalizePhotoTextStyle(value: String): String = when (value.uppercase()) {
+    "NORMAL", "BOLD", "ITALIC", "BOLD_ITALIC" -> value.uppercase()
+    else -> "BOLD"
 }
