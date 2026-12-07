@@ -50,4 +50,20 @@ class PhotoTextFontFamilyTest {
         assertEquals("sans-serif-medium", photoTextFallbackTypefaceFamily("unknown", "text"))
     }
 
+    @Test
+    fun friendlyFontNamesAndSeparatorsNormalizeConsistently() {
+        assertEquals("VAZIRMATN", normalizePhotoTextFontFamily("Vazir Matn"))
+        assertEquals("NOTO_SANS_ARABIC", normalizePhotoTextFontFamily("Noto Sans Arabic"))
+        assertEquals("NOTO_NASKH_ARABIC", normalizePhotoTextFontFamily("Noto-Naskh-Arabic"))
+        assertEquals("MARKAZI_TEXT", normalizePhotoTextFontFamily("MarkaziText"))
+        assertEquals("MONOSPACE", normalizePhotoTextFontFamily("mono"))
+    }
+
+    @Test
+    fun textStyleNormalizationIgnoresSurroundingWhitespace() {
+        assertEquals("BOLD_ITALIC", normalizePhotoTextStyle("  bold_italic  "))
+        assertEquals("NORMAL", normalizePhotoTextStyle(" normal "))
+        assertEquals("BOLD", normalizePhotoTextStyle(" unknown "))
+    }
+
 }
