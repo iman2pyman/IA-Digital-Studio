@@ -415,6 +415,8 @@ internal fun normalizePhotoTextFontFamily(value: String): String = when (value.t
     "VAZIRMATN" -> "VAZIRMATN"
     "NOTO_SANS_ARABIC" -> "NOTO_SANS_ARABIC"
     "NOTO_NASKH_ARABIC" -> "NOTO_NASKH_ARABIC"
+    "LALEZAR" -> "LALEZAR"
+    "MARKAZI_TEXT" -> "MARKAZI_TEXT"
     "SERIF" -> "SERIF"
     "MONOSPACE" -> "MONOSPACE"
     "CURSIVE" -> "CURSIVE"
@@ -426,6 +428,8 @@ internal fun photoTextFontAssetPath(value: String): String? = when (normalizePho
     "VAZIRMATN" -> "fonts/vazirmatn.ttf"
     "NOTO_SANS_ARABIC" -> "fonts/notosansarabic.ttf"
     "NOTO_NASKH_ARABIC" -> "fonts/notonaskharabic.ttf"
+    "LALEZAR" -> "fonts/lalezar.ttf"
+    "MARKAZI_TEXT" -> "fonts/markazitext.ttf"
     else -> null
 }
 
