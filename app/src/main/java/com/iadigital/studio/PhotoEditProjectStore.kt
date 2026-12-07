@@ -411,7 +411,7 @@ internal fun normalizePhotoTextShadowStrength(value: Float): Float =
     (if (value.isFinite()) value else 1f).coerceIn(0f, 1f)
 
 
-internal fun normalizePhotoTextFontFamily(value: String): String = when (value.uppercase()) {
+internal fun normalizePhotoTextFontFamily(value: String): String = when (value.trim().uppercase()) {
     "VAZIRMATN" -> "VAZIRMATN"
     "NOTO_SANS_ARABIC" -> "NOTO_SANS_ARABIC"
     "NOTO_NASKH_ARABIC" -> "NOTO_NASKH_ARABIC"
@@ -419,6 +419,14 @@ internal fun normalizePhotoTextFontFamily(value: String): String = when (value.u
     "MONOSPACE" -> "MONOSPACE"
     "CURSIVE" -> "CURSIVE"
     else -> "SANS"
+}
+
+/** Bundled font asset used by both the on-screen preview and image export. */
+internal fun photoTextFontAssetPath(value: String): String? = when (normalizePhotoTextFontFamily(value)) {
+    "VAZIRMATN" -> "fonts/vazirmatn.ttf"
+    "NOTO_SANS_ARABIC" -> "fonts/notosansarabic.ttf"
+    "NOTO_NASKH_ARABIC" -> "fonts/notonaskharabic.ttf"
+    else -> null
 }
 
 
