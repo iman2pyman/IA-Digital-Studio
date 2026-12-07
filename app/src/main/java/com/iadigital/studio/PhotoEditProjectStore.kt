@@ -445,9 +445,12 @@ internal fun photoTextFallbackTypefaceFamily(value: String, kind: String): Strin
 
 
 /** Normalizes persisted text emphasis without changing legacy bold rendering. */
-internal fun normalizePhotoTextStyle(value: String): String = when (value.trim().uppercase()) {
-    "NORMAL", "BOLD", "ITALIC", "BOLD_ITALIC" -> value.uppercase()
-    else -> "BOLD"
+internal fun normalizePhotoTextStyle(value: String): String {
+    val normalized = value.trim().uppercase()
+    return when (normalized) {
+        "NORMAL", "BOLD", "ITALIC", "BOLD_ITALIC" -> normalized
+        else -> "BOLD"
+    }
 }
 
 internal fun normalizePhotoTextBackgroundPadding(value: Float): Float =
