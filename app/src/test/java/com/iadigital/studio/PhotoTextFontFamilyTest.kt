@@ -17,10 +17,20 @@ class PhotoTextFontFamilyTest {
     }
 
     @Test
+    fun bundledArabicFontFamiliesResolveToTheirPackagedAssets() {
+        assertEquals("fonts/vazirmatn.ttf", photoTextFontAssetPath("VAZIRMATN"))
+        assertEquals("fonts/notosansarabic.ttf", photoTextFontAssetPath("NOTO_SANS_ARABIC"))
+        assertEquals("fonts/notonaskharabic.ttf", photoTextFontAssetPath("NOTO_NASKH_ARABIC"))
+        assertEquals(null, photoTextFontAssetPath("SERIF"))
+        assertEquals(null, photoTextFontAssetPath("unknown"))
+    }
+
+    @Test
     fun unknownAndMixedCaseFontFamiliesFallBackToSans() {
         assertEquals("SANS", normalizePhotoTextFontFamily("unknown"))
         assertEquals("SERIF", normalizePhotoTextFontFamily("serif"))
         assertEquals("VAZIRMATN", normalizePhotoTextFontFamily("vazirmatn"))
+        assertEquals("VAZIRMATN", normalizePhotoTextFontFamily("  vazirmatn  "))
         assertEquals("NOTO_NASKH_ARABIC", normalizePhotoTextFontFamily("noto_naskh_arabic"))
         assertEquals("SANS", normalizePhotoTextFontFamily(""))
     }
