@@ -28,6 +28,31 @@ class PhotoLayerGroupTransformTest {
     }
 
     @Test
+    fun assignsAndClearsOneGroupAcrossMixedLayerTypesWithoutTouchingLockedLayers() {
+        val overlay = PhotoOverlayLayer(id = "text", text = "Hello")
+        val shape = PhotoShapeLayer(id = "shape", kind = "line", startX = 0f, startY = 0f, endX = 1f, endY = 1f)
+        val stroke = PhotoBrushStroke(id = "stroke", points = listOf(0.1f, 0.2f, 0.3f, 0.4f))
+        val locked = PhotoOverlayLayer(id = "locked", text = "Protected", locked = true)
+        val selected = setOf("overlay:text", "shape:shape", "stroke:stroke", "overlay:locked")
+
+        val grouped = PhotoLayerOperations.assignGroup(
+            listOf(overlay, locked), listOf(shape), listOf(stroke), selected, "group-1"
+        )
+        assertEquals("group-1", grouped.overlays[0].groupId)
+        assertEquals("group-1", grouped.shapes[0].groupId)
+        assertEquals("group-1", grouped.strokes[0].groupId)
+        assertEquals(null, grouped.overlays[1].groupId)
+
+        val ungrouped = PhotoLayerOperations.assignGroup(
+            grouped.overlays, grouped.shapes, grouped.strokes,
+            setOf("overlay:text", "shape:shape", "stroke:stroke"), null
+        )
+        assertEquals(null, ungrouped.overlays[0].groupId)
+        assertEquals(null, ungrouped.shapes[0].groupId)
+        assertEquals(null, ungrouped.strokes[0].groupId)
+    }
+
+    @Test
     fun lockedLayersDoNotMoveAndCoordinatesStayInsideCanvas() {
         val locked = PhotoOverlayLayer(id = "locked", text = "Locked", x = 0.98f, y = 0.02f, locked = true)
         val edgeShape = PhotoShapeLayer(id = "edge", kind = "rect", startX = 0.95f, startY = 0.05f, endX = 1f, endY = 0.9f)
