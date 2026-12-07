@@ -23,6 +23,7 @@ internal data class PhotoOverlayLayer(
     val outlineWidth: Float = 0f,
     val shadowStrength: Float = 1f,
     val fontFamily: String = "SANS",
+    val textAlignment: String = "CENTER",
     val visible: Boolean = true
 )
 
@@ -156,6 +157,7 @@ internal object PhotoEditProjectStore {
                             outlineWidth = item.optDouble("outlineWidth", 0.0).toFloat(),
                             shadowStrength = item.optDouble("shadowStrength", 1.0).toFloat(),
                             fontFamily = normalizePhotoTextFontFamily(item.optString("fontFamily", "SANS")),
+                            textAlignment = item.optString("textAlignment", "CENTER").takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER",
                             visible = item.optBoolean("visible", true)
                         )
                     }
@@ -245,6 +247,7 @@ internal object PhotoEditProjectStore {
                         put("outlineWidth", layer.outlineWidth)
                         put("shadowStrength", layer.shadowStrength)
                         put("fontFamily", layer.fontFamily)
+                        put("textAlignment", layer.textAlignment)
                         put("visible", layer.visible)
                     })
                 }
@@ -314,7 +317,8 @@ internal object PhotoEditProjectStore {
                 color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF",
                 outlineWidth = normalizePhotoTextOutlineWidth(layer.outlineWidth),
                 shadowStrength = normalizePhotoTextShadowStrength(layer.shadowStrength),
-                fontFamily = normalizePhotoTextFontFamily(layer.fontFamily)
+                fontFamily = normalizePhotoTextFontFamily(layer.fontFamily),
+                textAlignment = layer.textAlignment.takeIf { it in setOf("LEFT", "CENTER", "RIGHT") } ?: "CENTER"
             )
         },
         layerOrder = run {
