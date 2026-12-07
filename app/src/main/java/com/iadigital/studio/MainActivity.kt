@@ -1385,9 +1385,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     Text(if (selectedLayerLocked) "Unlock selected" else "Lock selected")
                 }
                 Button(
-                    enabled = layerOrder.indexOf(selectedLayerKey.value) > 0,
+                    enabled = layerOrder.indexOf(selectedLayerKey.value.orEmpty()) > 0,
                     onClick = {
-                        val stackIndex = layerOrder.indexOf(selectedLayerKey.value)
+                        val stackIndex = layerOrder.indexOf(selectedLayerKey.value.orEmpty())
                         if (stackIndex > 0) {
                             val item = layerOrder.removeAt(stackIndex)
                             layerOrder.add(stackIndex - 1, item)
@@ -1396,9 +1396,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     modifier = Modifier.weight(1f)
                 ) { Text("Send backward") }
                 Button(
-                    enabled = layerOrder.indexOf(selectedLayerKey.value) in 0 until layerOrder.lastIndex,
+                    enabled = layerOrder.indexOf(selectedLayerKey.value.orEmpty()) in 0 until layerOrder.lastIndex,
                     onClick = {
-                        val stackIndex = layerOrder.indexOf(selectedLayerKey.value)
+                        val stackIndex = layerOrder.indexOf(selectedLayerKey.value.orEmpty())
                         if (stackIndex >= 0 && stackIndex < layerOrder.lastIndex) {
                             val item = layerOrder.removeAt(stackIndex)
                             layerOrder.add(stackIndex + 1, item)
