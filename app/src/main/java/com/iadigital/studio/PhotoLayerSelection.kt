@@ -13,7 +13,7 @@ internal object PhotoLayerSelection {
         val validKeys = keys.filter { it.isNotBlank() }.distinct()
         if (validKeys.isEmpty()) return selected
         return LinkedHashSet(selected).apply {
-            if (validKeys.any { it in this }) removeAll(validKeys.toSet())
+            if (validKeys.all { it in this }) removeAll(validKeys.toSet())
             else addAll(validKeys)
         }
     }
