@@ -936,6 +936,41 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                                     ) { Text(label, fontSize = 10.sp) }
                                 }
                             }
+                            Text("Text background", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf(
+                                    "Transparent" to "#FF000000",
+                                    "Black" to "#FF000000",
+                                    "White" to "#FFFFFFFF",
+                                    "Violet" to "#FF7657FF",
+                                    "Navy" to "#FF17233F"
+                                ).forEach { (label, colorValue) ->
+                                    Button(
+                                        onClick = {
+                                            overlays[index] = layer.copy(
+                                                backgroundColor = colorValue,
+                                                backgroundOpacity = if (label == "Transparent") 0f else 0.78f
+                                            )
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (layer.backgroundColor == colorValue && (layer.backgroundOpacity > 0f) == (label != "Transparent")) StudioViolet else StudioSurface
+                                        )
+                                    ) { Text(label, fontSize = 9.sp) }
+                                }
+                            }
+                            Text("Background opacity · " + (layer.backgroundOpacity * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(
+                                value = layer.backgroundOpacity,
+                                onValueChange = { overlays[index] = layer.copy(backgroundOpacity = it) },
+                                valueRange = 0f..1f
+                            )
+                            Text("Line spacing · " + (layer.lineSpacing * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
+                            Slider(
+                                value = layer.lineSpacing,
+                                onValueChange = { overlays[index] = layer.copy(lineSpacing = it) },
+                                valueRange = -0.25f..1f
+                            )
                             Text("Text outline · " + (layer.outlineWidth * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
                             Slider(value = layer.outlineWidth, onValueChange = { overlays[index] = layer.copy(outlineWidth = it) }, valueRange = 0f..0.18f)
                             Text("Shadow strength · " + (layer.shadowStrength * 100f).toInt() + "%", color = Color(0xFFAAA9BD), fontSize = 11.sp)
@@ -2025,6 +2060,7 @@ private fun drawPhotoLayerStack(
                 val textLayout = android.text.StaticLayout.Builder
                     .obtain(overlayText, 0, overlayText.length, textPaint, layoutWidth)
                     .setAlignment(paragraphAlignment)
+                    .setLineSpacing(textPaint.textSize * item.lineSpacing.coerceIn(-0.25f, 1f), 1f)
                     .setIncludePad(false)
                     .setMaxLines(4)
                     .build()
@@ -2035,6 +2071,25 @@ private fun drawPhotoLayerStack(
                 val rotationSave = canvas.save()
                 canvas.rotate(item.rotation.coerceIn(-180f, 180f), centerX, centerY)
                 canvas.translate(centerX - layoutWidth / 2f, layoutTop)
+                if (item.backgroundOpacity > 0f) {
+                    val backgroundColor = runCatching { android.graphics.Color.parseColor(item.backgroundColor) }
+                        .getOrDefault(android.graphics.Color.BLACK)
+                    textPaint.xfermode = null
+                    textPaint.style = android.graphics.Paint.Style.FILL
+                    textPaint.color = backgroundColor
+                    textPaint.alpha = (android.graphics.Color.alpha(backgroundColor) * item.backgroundOpacity.coerceIn(0f, 1f) * item.opacity.coerceIn(0f, 1f)).toInt()
+                    val left = (0 until textLayout.lineCount).minOfOrNull { textLayout.getLineLeft(it) } ?: 0f
+                    val right = (0 until textLayout.lineCount).maxOfOrNull { textLayout.getLineRight(it) } ?: 0f
+                    val horizontalPadding = textPaint.textSize * 0.34f
+                    val verticalPadding = textPaint.textSize * 0.18f
+                    val backgroundBounds = android.graphics.RectF(
+                        left - horizontalPadding,
+                        -verticalPadding,
+                        right + horizontalPadding,
+                        textLayout.height + verticalPadding
+                    )
+                    canvas.drawRoundRect(backgroundBounds, textPaint.textSize * 0.22f, textPaint.textSize * 0.22f, textPaint)
+                }
                 if (item.kind == "text" && item.outlineWidth > 0f) {
                     textPaint.clearShadowLayer()
                     textPaint.style = android.graphics.Paint.Style.STROKE
