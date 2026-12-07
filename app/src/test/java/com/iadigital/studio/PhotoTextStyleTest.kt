@@ -28,6 +28,15 @@ class PhotoTextStyleTest {
     }
 
     @Test
+    fun customHexColorAcceptsRgbAndArgbButRejectsIncompleteOrInvalidInput() {
+        assertEquals("#FFFF00AA", normalizePhotoTextColorInput("#ff00aa"))
+        assertEquals("#8012ABEF", normalizePhotoTextColorInput("#8012abef"))
+        assertEquals(null, normalizePhotoTextColorInput("#12AB"))
+        assertEquals(null, normalizePhotoTextColorInput("#GG12AA"))
+        assertEquals(null, normalizePhotoTextColorInput(""))
+    }
+
+    @Test
     fun optionalGradientColorsPreserveValidArgbAndDisableInvalidValues() {
         assertEquals("#FFFF00AA", normalizeOptionalPhotoTextColor("#ffff00aa"))
         assertEquals("", normalizeOptionalPhotoTextColor(""))
