@@ -692,6 +692,14 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 var draggedLayerX = layer.x
                 var draggedLayerY = layer.y
                 label.setOnTouchListener { view, event ->
+                    if (layer.locked) {
+                        if (event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                            selectedOverlayId.value = layer.id
+                            selectedLayerKey.value = "overlay:${layer.id}"
+                            view.performClick()
+                        }
+                        return@setOnTouchListener true
+                    }
                     when (event.actionMasked) {
                         android.view.MotionEvent.ACTION_DOWN -> {
                             dragStartRawX = event.rawX
@@ -933,6 +941,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = { overlays[index] = layer.copy(visible = !layer.visible) }, modifier = Modifier.weight(1f)) {
                             Text(if (layer.visible) "Hide" else "Show")
+                        }
+                        Button(onClick = { overlays[index] = layer.copy(locked = !layer.locked) }, modifier = Modifier.weight(1f)) {
+                            Text(if (layer.locked) "Unlock" else "Lock")
                         }
                         Button(enabled = layerOrder.indexOf(key) in 0 until (layerOrder.lastIndex), onClick = {
                             val stackIndex = layerOrder.indexOf(key)
