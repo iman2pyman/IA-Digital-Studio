@@ -301,7 +301,7 @@ internal object PhotoEditProjectStore {
                 scale = safe(layer.scale, 1f, 0.5f, 3f),
                 rotation = safe(layer.rotation, 0f, -180f, 180f),
                 opacity = safe(layer.opacity, 1f, 0f, 1f),
-                blendMode = layer.blendMode.takeIf { it in setOf("NORMAL", "MULTIPLY", "SCREEN", "OVERLAY") } ?: "NORMAL",
+                blendMode = normalizePhotoBlendMode(layer.blendMode),
                 color = layer.color.takeIf { it.matches(Regex("#[0-9A-Fa-f]{8}")) } ?: "#FFFFFFFF"
             )
         },
@@ -316,4 +316,11 @@ internal object PhotoEditProjectStore {
         }
         )
     }
+}
+
+
+/** Keeps persisted blend modes compatible with the renderer and older project files. */
+internal fun normalizePhotoBlendMode(value: String): String = when (value) {
+    "NORMAL", "MULTIPLY", "SCREEN", "OVERLAY", "DARKEN", "LIGHTEN", "ADD" -> value
+    else -> "NORMAL"
 }
