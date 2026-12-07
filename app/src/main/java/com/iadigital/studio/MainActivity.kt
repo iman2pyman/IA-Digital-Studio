@@ -1997,12 +1997,13 @@ private fun drawPhotoLayerStack(
             overlayById.containsKey(key) -> {
                 val item = overlayById.getValue(key)
                 if (!item.visible || item.text.isBlank()) return@forEach
-                paint.xfermode = null
-                paint.style = android.graphics.Paint.Style.FILL
-                paint.color = runCatching { android.graphics.Color.parseColor(item.color) }
+                val textPaint = android.text.TextPaint(paint)
+                textPaint.xfermode = null
+                textPaint.style = android.graphics.Paint.Style.FILL
+                textPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }
                     .getOrDefault(android.graphics.Color.WHITE)
-                paint.alpha = (android.graphics.Color.alpha(paint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
-                paint.xfermode = when (item.blendMode) {
+                textPaint.alpha = (android.graphics.Color.alpha(textPaint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
+                textPaint.xfermode = when (item.blendMode) {
                     "MULTIPLY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.MULTIPLY)
                     "SCREEN" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN)
                     "OVERLAY" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.OVERLAY)
@@ -2011,9 +2012,9 @@ private fun drawPhotoLayerStack(
                     "ADD" -> android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
                     else -> null
                 }
-                paint.textAlign = android.graphics.Paint.Align.LEFT
-                paint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
-                paint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind)
+                textPaint.textAlign = android.graphics.Paint.Align.LEFT
+                textPaint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
+                textPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind)
                 val paragraphAlignment = when (item.textAlignment) {
                     "LEFT" -> android.text.Layout.Alignment.ALIGN_NORMAL
                     "RIGHT" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
@@ -2022,7 +2023,7 @@ private fun drawPhotoLayerStack(
                 val layoutWidth = (width * 0.84f).toInt().coerceAtLeast(1)
                 val overlayText = item.text.take(120)
                 val textLayout = android.text.StaticLayout.Builder
-                    .obtain(overlayText, 0, overlayText.length, paint, layoutWidth)
+                    .obtain(overlayText, 0, overlayText.length, textPaint, layoutWidth)
                     .setAlignment(paragraphAlignment)
                     .setIncludePad(false)
                     .setMaxLines(4)
@@ -2035,23 +2036,23 @@ private fun drawPhotoLayerStack(
                 canvas.rotate(item.rotation.coerceIn(-180f, 180f), centerX, centerY)
                 canvas.translate(centerX - layoutWidth / 2f, layoutTop)
                 if (item.kind == "text" && item.outlineWidth > 0f) {
-                    paint.clearShadowLayer()
-                    paint.style = android.graphics.Paint.Style.STROKE
-                    paint.strokeJoin = android.graphics.Paint.Join.ROUND
-                    paint.strokeWidth = paint.textSize * item.outlineWidth.coerceIn(0f, 0.18f)
-                    paint.color = android.graphics.Color.BLACK
+                    textPaint.clearShadowLayer()
+                    textPaint.style = android.graphics.Paint.Style.STROKE
+                    textPaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                    textPaint.strokeWidth = textPaint.textSize * item.outlineWidth.coerceIn(0f, 0.18f)
+                    textPaint.color = android.graphics.Color.BLACK
                     textLayout.draw(canvas)
                 }
-                paint.style = android.graphics.Paint.Style.FILL
-                paint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
-                paint.alpha = (android.graphics.Color.alpha(paint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
+                textPaint.style = android.graphics.Paint.Style.FILL
+                textPaint.color = runCatching { android.graphics.Color.parseColor(item.color) }.getOrDefault(android.graphics.Color.WHITE)
+                textPaint.alpha = (android.graphics.Color.alpha(textPaint.color) * item.opacity.coerceIn(0f, 1f)).toInt()
                 val shadowAlpha = (255f * item.shadowStrength.coerceIn(0f, 1f)).toInt()
-                if (shadowAlpha > 0) paint.setShadowLayer(paint.textSize * 0.12f, paint.textSize * 0.025f, paint.textSize * 0.04f, android.graphics.Color.argb(shadowAlpha, 0, 0, 0)) else paint.clearShadowLayer()
+                if (shadowAlpha > 0) textPaint.setShadowLayer(textPaint.textSize * 0.12f, textPaint.textSize * 0.025f, textPaint.textSize * 0.04f, android.graphics.Color.argb(shadowAlpha, 0, 0, 0)) else textPaint.clearShadowLayer()
                 textLayout.draw(canvas)
                 canvas.restoreToCount(rotationSave)
-                paint.xfermode = null
-                paint.clearShadowLayer()
-                paint.style = android.graphics.Paint.Style.STROKE
+                textPaint.xfermode = null
+                textPaint.clearShadowLayer()
+                textPaint.style = android.graphics.Paint.Style.STROKE
             }
         }
     }
