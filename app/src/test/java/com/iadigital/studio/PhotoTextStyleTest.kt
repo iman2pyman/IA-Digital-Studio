@@ -50,9 +50,10 @@ class PhotoTextStyleTest {
 
         assertEquals("#FF12ABEF", start)
         assertEquals("#80445566", end)
-        assertEquals("", normalizeOptionalPhotoTextColor(start ?: "invalid"))
         assertEquals("#FF12ABEF", normalizeOptionalPhotoTextColor(start ?: ""))
+        assertEquals("#80445566", normalizeOptionalPhotoTextColor(end ?: ""))
         assertEquals("", normalizeOptionalPhotoTextColor("#12ABEF"))
+        assertEquals("", normalizeOptionalPhotoTextColor("invalid"))
     }
 
     @Test
