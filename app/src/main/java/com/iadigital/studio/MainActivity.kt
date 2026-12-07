@@ -846,6 +846,50 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 modifier = Modifier.weight(1f)
             ) { Text("Add ❤️") }
         }
+        val addTextTemplate: (String, Float, String, String, Float) -> Unit =
+            { text, scale, style, alignment, backgroundOpacity ->
+                if (overlays.size < 40) {
+                    val layer = PhotoOverlayLayer(
+                        text = text,
+                        scale = scale,
+                        textStyle = style,
+                        textAlignment = alignment,
+                        color = "#FFFFFFFF",
+                        backgroundColor = "#FF17233F",
+                        backgroundOpacity = backgroundOpacity,
+                        backgroundPadding = 0.24f,
+                        backgroundCornerRadius = 0.3f,
+                        shadowStrength = 0.7f
+                    )
+                    overlays.add(layer)
+                    layerOrder.add("overlay:${layer.id}")
+                    selectedOverlayId.value = layer.id
+                    selectedLayerKey.value = "overlay:${layer.id}"
+                }
+            }
+        Text("Quick text templates", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(
+                enabled = overlays.size < 40,
+                onClick = { addTextTemplate("YOUR TITLE", 1.65f, "BOLD", "CENTER", 0.82f) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Title", fontSize = 10.sp) }
+            Button(
+                enabled = overlays.size < 40,
+                onClick = { addTextTemplate("Subtitle goes here", 1.05f, "NORMAL", "CENTER", 0.62f) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Subtitle", fontSize = 10.sp) }
+            Button(
+                enabled = overlays.size < 40,
+                onClick = { addTextTemplate("“Your quote”", 1.2f, "ITALIC", "CENTER", 0.78f) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Quote", fontSize = 10.sp) }
+            Button(
+                enabled = overlays.size < 40,
+                onClick = { addTextTemplate("NEW", 1.35f, "BOLD_ITALIC", "LEFT", 0.9f) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Label", fontSize = 10.sp) }
+        }
         overlays.forEachIndexed { index, layer ->
             val key = "overlay:${layer.id}"
             val selected = selectedLayerKey.value == key
