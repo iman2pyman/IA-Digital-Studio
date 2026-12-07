@@ -640,6 +640,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     val index = photoShapes.indexOfFirst { it.id == updated.id }
                     if (index >= 0 && !photoShapes[index].locked) photoShapes[index] = updated
                 },
+                onStrokeUpdated = { updated ->
+                    val index = brushStrokes.indexOfFirst { it.id == updated.id }
+                    if (index >= 0 && !brushStrokes[index].locked) brushStrokes[index] = updated
+                },
                 backdrop = if (frame.width > 0 && frame.height > 0) {
                     android.graphics.Bitmap.createBitmap(
                         frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888
@@ -1850,6 +1854,10 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var selectionDownRawX = 0f
     private var selectionDownRawY = 0f
     private var selectedShapeAtDown: PhotoShapeLayer? = null
+    private var selectedStrokeAtDown: PhotoBrushStroke? = null
+    private var strokeResizeCorner = -1
+    private var strokeDragStarted = false
+    private var onStrokeUpdated: (PhotoBrushStroke) -> Unit = {}
     private var shapeResizeCorner = -1
     private var shapeRotateStarted = false
     private var shapeRotateStartAngle = 0f
@@ -1887,6 +1895,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         selectedLayerKey: String? = null,
         onLayerSelected: (String?) -> Unit = {},
         onShapeUpdated: (PhotoShapeLayer) -> Unit = {},
+        onStrokeUpdated: (PhotoBrushStroke) -> Unit = {},
         shapeMode: String,
         onStrokeFinished: (PhotoBrushStroke) -> Unit,
         onShapeFinished: (PhotoShapeLayer) -> Unit,
@@ -1906,6 +1915,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         this.selectedLayerKey = selectedLayerKey
         this.onLayerSelected = onLayerSelected
         this.onShapeUpdated = onShapeUpdated
+        this.onStrokeUpdated = onStrokeUpdated
         this.shapeMode = shapeMode
         this.renderLayers = renderLayers
         if (this.backdrop !== backdrop) {
@@ -1999,11 +2009,28 @@ private class PhotoBrushView(context: Context) : View(context) {
                         minY = minOf(minY, stroke.points[i + 1]); maxY = maxOf(maxY, stroke.points[i + 1])
                         i += 2
                     }
+                    val left = rect.left + minX * rect.width()
+                    val top = rect.top + minY * rect.height()
+                    val right = rect.left + maxX * rect.width()
+                    val bottom = rect.top + maxY * rect.height()
                     val pad = resources.displayMetrics.density * 7f
-                    canvas.drawRect(
-                        rect.left + minX * rect.width() - pad, rect.top + minY * rect.height() - pad,
-                        rect.left + maxX * rect.width() + pad, rect.top + maxY * rect.height() + pad, marker
-                    )
+                    canvas.drawRect(left - pad, top - pad, right + pad, bottom + pad, marker)
+                    if (!stroke.locked) {
+                        val radius = resources.displayMetrics.density * 6f
+                        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.rgb(177, 130, 255)
+                            style = android.graphics.Paint.Style.FILL
+                        }
+                        val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.WHITE
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeWidth = resources.displayMetrics.density * 1.5f
+                        }
+                        listOf(left to top, right to top, left to bottom, right to bottom).forEach { (x, y) ->
+                            canvas.drawCircle(x, y, radius, fill)
+                            canvas.drawCircle(x, y, radius, outline)
+                        }
+                    }
                 }
             }
         }
