@@ -631,6 +631,11 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 shapes = photoShapes.toList(),
                 overlays = overlays.toList(),
                 layerOrder = layerOrder.toList(),
+                selectedLayerKey = selectedLayerKey.value,
+                onLayerSelected = { key ->
+                    selectedLayerKey.value = key
+                    selectedOverlayId.value = key?.takeIf { it.startsWith("overlay:") }?.removePrefix("overlay:")
+                },
                 backdrop = if (frame.width > 0 && frame.height > 0) {
                     android.graphics.Bitmap.createBitmap(
                         frame.width, frame.height, android.graphics.Bitmap.Config.ARGB_8888
@@ -1834,6 +1839,10 @@ private class PhotoBrushView(context: Context) : View(context) {
     private var shapes: List<PhotoShapeLayer> = emptyList()
     private var overlays: List<PhotoOverlayLayer> = emptyList()
     private var layerOrder: List<String> = emptyList()
+    private var selectedLayerKey: String? = null
+    private var onLayerSelected: (String?) -> Unit = {}
+    private var selectionTouchX = 0f
+    private var selectionTouchY = 0f
     private var shapeMode: String = "free"
     private var renderLayers: Boolean = true
     private var backdrop: android.graphics.Bitmap? = null
@@ -1862,6 +1871,8 @@ private class PhotoBrushView(context: Context) : View(context) {
         shapes: List<PhotoShapeLayer>,
         overlays: List<PhotoOverlayLayer>,
         layerOrder: List<String>,
+        selectedLayerKey: String? = null,
+        onLayerSelected: (String?) -> Unit = {},
         shapeMode: String,
         onStrokeFinished: (PhotoBrushStroke) -> Unit,
         onShapeFinished: (PhotoShapeLayer) -> Unit,
@@ -1878,6 +1889,8 @@ private class PhotoBrushView(context: Context) : View(context) {
         this.shapes = shapes
         this.overlays = overlays
         this.layerOrder = layerOrder
+        this.selectedLayerKey = selectedLayerKey
+        this.onLayerSelected = onLayerSelected
         this.shapeMode = shapeMode
         this.renderLayers = renderLayers
         if (this.backdrop !== backdrop) {
@@ -1886,7 +1899,7 @@ private class PhotoBrushView(context: Context) : View(context) {
         }
         this.onStrokeFinished = onStrokeFinished
         this.onShapeFinished = onShapeFinished
-        isClickable = enabled
+        isClickable = true
         invalidate()
     }
 
@@ -1919,6 +1932,43 @@ private class PhotoBrushView(context: Context) : View(context) {
             drawShape(canvas, PhotoShapeLayer(shapeMode, shapeStartX, shapeStartY, shapeEndX, shapeEndY, color, strokeWidth), rect)
         }
         canvas.restoreToCount(saveCount)
+        drawSelectionMarker(canvas, rect)
+    }
+
+    private fun drawSelectionMarker(canvas: android.graphics.Canvas, rect: android.graphics.RectF) {
+        val key = selectedLayerKey ?: return
+        val marker = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(177, 130, 255)
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = (resources.displayMetrics.density * 1.8f).coerceAtLeast(2f)
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(8f, 5f), 0f)
+        }
+        when {
+            key.startsWith("shape:") -> shapes.firstOrNull { "shape:${it.id}" == key && it.visible }?.let { shape ->
+                val left = rect.left + minOf(shape.startX, shape.endX) * rect.width()
+                val top = rect.top + minOf(shape.startY, shape.endY) * rect.height()
+                val right = rect.left + maxOf(shape.startX, shape.endX) * rect.width()
+                val bottom = rect.top + maxOf(shape.startY, shape.endY) * rect.height()
+                val pad = resources.displayMetrics.density * 7f
+                canvas.drawRect(left - pad, top - pad, right + pad, bottom + pad, marker)
+            }
+            key.startsWith("stroke:") -> strokes.firstOrNull { "stroke:${it.id}" == key && it.visible }?.let { stroke ->
+                if (stroke.points.size >= 4) {
+                    var minX = 1f; var minY = 1f; var maxX = 0f; var maxY = 0f
+                    var i = 0
+                    while (i + 1 < stroke.points.size) {
+                        minX = minOf(minX, stroke.points[i]); maxX = maxOf(maxX, stroke.points[i])
+                        minY = minOf(minY, stroke.points[i + 1]); maxY = maxOf(maxY, stroke.points[i + 1])
+                        i += 2
+                    }
+                    val pad = resources.displayMetrics.density * 7f
+                    canvas.drawRect(
+                        rect.left + minX * rect.width() - pad, rect.top + minY * rect.height() - pad,
+                        rect.left + maxX * rect.width() + pad, rect.top + maxY * rect.height() + pad, marker
+                    )
+                }
+            }
+        }
     }
 
     private fun drawAnnotationStack(
@@ -2138,11 +2188,79 @@ private class PhotoBrushView(context: Context) : View(context) {
         canvas.drawPath(path, paint)
     }
 
+    private fun distanceToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
+        val dx = bx - ax
+        val dy = by - ay
+        val lengthSquared = dx * dx + dy * dy
+        val t = if (lengthSquared <= 0.000001f) 0f else
+            (((px - ax) * dx + (py - ay) * dy) / lengthSquared).coerceIn(0f, 1f)
+        val nearestX = ax + t * dx
+        val nearestY = ay + t * dy
+        return kotlin.math.hypot(px - nearestX, py - nearestY)
+    }
+
+    private fun hitTestLayer(x: Float, y: Float, rect: android.graphics.RectF): String? {
+        val tolerance = (resources.displayMetrics.density * 18f / minOf(rect.width(), rect.height()).coerceAtLeast(1f))
+            .coerceIn(0.012f, 0.06f)
+        val strokeHit = strokes.asReversed().firstOrNull { stroke ->
+            if (!stroke.visible || stroke.points.size < 4) return@firstOrNull false
+            val radius = maxOf(tolerance, stroke.width * 1.8f)
+            var i = 0
+            var hit = false
+            while (i + 3 < stroke.points.size && !hit) {
+                hit = distanceToSegment(x, y, stroke.points[i], stroke.points[i + 1], stroke.points[i + 2], stroke.points[i + 3]) <= radius
+                i += 2
+            }
+            hit
+        }
+        if (strokeHit != null) return "stroke:${strokeHit.id}"
+
+        val shapeHit = shapes.asReversed().firstOrNull { shape ->
+            if (!shape.visible) return@firstOrNull false
+            val left = minOf(shape.startX, shape.endX)
+            val right = maxOf(shape.startX, shape.endX)
+            val top = minOf(shape.startY, shape.endY)
+            val bottom = maxOf(shape.startY, shape.endY)
+            when (shape.kind) {
+                "line" -> distanceToSegment(x, y, shape.startX, shape.startY, shape.endX, shape.endY) <= maxOf(tolerance, shape.width * 1.8f)
+                "ellipse" -> {
+                    val rx = maxOf((right - left) / 2f, tolerance)
+                    val ry = maxOf((bottom - top) / 2f, tolerance)
+                    val nx = (x - (left + right) / 2f) / rx
+                    val ny = (y - (top + bottom) / 2f) / ry
+                    kotlin.math.abs(kotlin.math.sqrt(nx * nx + ny * ny) - 1f) <= tolerance * 2f / minOf(rx, ry)
+                }
+                else -> x >= left - tolerance && x <= right + tolerance && y >= top - tolerance && y <= bottom + tolerance &&
+                    (kotlin.math.abs(x - left) <= tolerance * 1.5f || kotlin.math.abs(x - right) <= tolerance * 1.5f ||
+                     kotlin.math.abs(y - top) <= tolerance * 1.5f || kotlin.math.abs(y - bottom) <= tolerance * 1.5f)
+            }
+        }
+        return shapeHit?.let { "shape:${it.id}" }
+    }
+
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (!enabled) return false
         val rect = imageRect() ?: return false
         fun normalizedX(x: Float) = ((x - rect.left) / rect.width()).coerceIn(0f, 1f)
         fun normalizedY(y: Float) = ((y - rect.top) / rect.height()).coerceIn(0f, 1f)
+        if (!enabled) {
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    if (!rect.contains(event.x, event.y)) return false
+                    selectionTouchX = normalizedX(event.x)
+                    selectionTouchY = normalizedY(event.y)
+                    return true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val key = hitTestLayer(normalizedX(event.x), normalizedY(event.y), rect)
+                        ?: hitTestLayer(selectionTouchX, selectionTouchY, rect)
+                    onLayerSelected(key)
+                    invalidate()
+                    return true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> return true
+            }
+            return true
+        }
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 if (!rect.contains(event.x, event.y)) return false
