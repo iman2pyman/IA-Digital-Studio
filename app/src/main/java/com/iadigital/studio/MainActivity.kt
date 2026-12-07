@@ -78,6 +78,18 @@ private val StudioSurface = Color(0xFF171927)
 private val StudioViolet = Color(0xFF9B7BFF)
 private val StudioCyan = Color(0xFF56D9E8)
 
+/** Maps physical LEFT/RIGHT alignment using the paragraph's base direction. */
+internal fun resolvePhotoTextParagraphAlignment(alignment: String, text: String): String {
+    if (alignment.equals("CENTER", ignoreCase = true)) return "CENTER"
+    val isRtl = text.isNotEmpty() &&
+        !java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight()
+    return when (alignment.uppercase()) {
+        "LEFT" -> if (isRtl) "OPPOSITE" else "NORMAL"
+        "RIGHT" -> if (isRtl) "NORMAL" else "OPPOSITE"
+        else -> "CENTER"
+    }
+}
+
 /** Accepts #RRGGBB or #AARRGGBB while keeping incomplete user input unapplied. */
 internal fun normalizePhotoTextColorInput(value: String): String? {
     val hex = value.trim().removePrefix("#")
@@ -1944,9 +1956,9 @@ private class PhotoBrushView(context: Context) : View(context) {
                     textPaint.textAlign = android.graphics.Paint.Align.LEFT
                     textPaint.textSize = (minOf(rect.width(), rect.height()) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(11f, 66f)
                     textPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind, item.textStyle)
-                    val paragraphAlignment = when (item.textAlignment) {
-                        "LEFT" -> android.text.Layout.Alignment.ALIGN_NORMAL
-                        "RIGHT" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
+                    val paragraphAlignment = when (resolvePhotoTextParagraphAlignment(item.textAlignment, item.text)) {
+                        "NORMAL" -> android.text.Layout.Alignment.ALIGN_NORMAL
+                        "OPPOSITE" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
                         else -> android.text.Layout.Alignment.ALIGN_CENTER
                     }
                     val layoutWidth = (rect.width() * 0.84f).toInt().coerceAtLeast(1)
@@ -2319,9 +2331,9 @@ private fun drawPhotoLayerStack(
                 textPaint.textAlign = android.graphics.Paint.Align.LEFT
                 textPaint.textSize = (minOf(width, height) * 0.065f * item.scale.coerceIn(0.5f, 3f)).coerceIn(18f, 240f)
                 textPaint.typeface = resolvePhotoTypeface(context, item.fontFamily, item.kind, item.textStyle)
-                val paragraphAlignment = when (item.textAlignment) {
-                    "LEFT" -> android.text.Layout.Alignment.ALIGN_NORMAL
-                    "RIGHT" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
+                val paragraphAlignment = when (resolvePhotoTextParagraphAlignment(item.textAlignment, item.text)) {
+                    "NORMAL" -> android.text.Layout.Alignment.ALIGN_NORMAL
+                    "OPPOSITE" -> android.text.Layout.Alignment.ALIGN_OPPOSITE
                     else -> android.text.Layout.Alignment.ALIGN_CENTER
                 }
                 val layoutWidth = (width * 0.84f).toInt().coerceAtLeast(1)
