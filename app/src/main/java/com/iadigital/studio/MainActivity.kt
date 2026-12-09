@@ -942,6 +942,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             Slider(value = brushWidth.value, onValueChange = { brushWidth.value = it }, valueRange = 0.004f..0.12f)
             Text("Mask opacity: ${(brushOpacity.value * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
             Slider(value = brushOpacity.value, onValueChange = { brushOpacity.value = it }, valueRange = 0.05f..1f)
+            Text("Edge softness: ${(photoMaskState.value.feather * 1000).toInt()}%", color = Color.White, fontSize = 12.sp)
+            Slider(
+                value = photoMaskState.value.feather,
+                onValueChange = { photoMaskState.value = photoMaskState.value.copy(feather = it) },
+                valueRange = 0f..0.08f
+            )
             Text("Transparent mask output is preserved in PNG. JPEG cannot store transparency.", color = StudioCyan, fontSize = 11.sp)
         }
         Text("Shape tool", color = Color.White, fontSize = 12.sp)
