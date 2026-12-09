@@ -2329,11 +2329,12 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
     val toned = applyVibrance(shadowAdjusted, vibrance)
     if (shadowAdjusted !== output && shadowAdjusted !== toned && !shadowAdjusted.isRecycled) shadowAdjusted.recycle()
     drawVignette(android.graphics.Canvas(toned), toned.width, toned.height, vignette)
+    // Mask the photo layer before compositing independent annotation/text layers.
+    PhotoMaskBitmapRenderer.apply(toned, mask, flattenToWhite = exportFormat == "JPEG")
     drawPhotoLayerStack(
         android.graphics.Canvas(toned), toned.width, toned.height,
         brushStrokes, shapes, overlays, layerOrder, toned, context
     )
-    PhotoMaskBitmapRenderer.apply(toned, mask, flattenToWhite = exportFormat == "JPEG")
     var outputUri: Uri? = null
     var outputCommitted = false
     val values = android.content.ContentValues().apply {
