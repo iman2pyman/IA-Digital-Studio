@@ -100,4 +100,63 @@ internal object PhotoLayerOperations {
             }
         )
     }
+
+    /**
+     * Resizes selected editable layers around the center of their combined bounds.
+     * Coordinates remain normalized to the canvas and are clamped to its edges.
+     */
+    fun scaleSelected(
+        overlays: List<PhotoOverlayLayer>,
+        shapes: List<PhotoShapeLayer>,
+        strokes: List<PhotoBrushStroke>,
+        selectedKeys: Set<String>,
+        factor: Float
+    ): PhotoLayerTransformResult {
+        require(factor.isFinite() && factor > 0f) { "Scale factor must be finite and positive" }
+        val points = buildList {
+            overlays.filter { "overlay:${it.id}" in selectedKeys && !it.locked }
+                .forEach { add(it.x to it.y) }
+            shapes.filter { "shape:${it.id}" in selectedKeys && !it.locked }
+                .forEach {
+                    add(it.startX to it.startY)
+                    add(it.endX to it.endY)
+                }
+            strokes.filter { "stroke:${it.id}" in selectedKeys && !it.locked }
+                .forEach { layer ->
+                    layer.points.chunked(2).filter { it.size == 2 }
+                        .forEach { add(it[0] to it[1]) }
+                }
+        }
+        if (points.isEmpty()) return PhotoLayerTransformResult(overlays, shapes, strokes)
+        val centerX = (points.minOf { it.first } + points.maxOf { it.first }) / 2f
+        val centerY = (points.minOf { it.second } + points.maxOf { it.second }) / 2f
+        fun scaledX(value: Float) = (centerX + (value - centerX) * factor).coerceIn(0f, 1f)
+        fun scaledY(value: Float) = (centerY + (value - centerY) * factor).coerceIn(0f, 1f)
+        return PhotoLayerTransformResult(
+            overlays = overlays.map { layer ->
+                if ("overlay:${layer.id}" in selectedKeys && !layer.locked) layer.copy(
+                    x = scaledX(layer.x),
+                    y = scaledY(layer.y),
+                    scale = (layer.scale * factor).coerceIn(0.5f, 3f)
+                ) else layer
+            },
+            shapes = shapes.map { layer ->
+                if ("shape:${layer.id}" in selectedKeys && !layer.locked) layer.copy(
+                    startX = scaledX(layer.startX),
+                    startY = scaledY(layer.startY),
+                    endX = scaledX(layer.endX),
+                    endY = scaledY(layer.endY),
+                    width = (layer.width * factor).coerceIn(0.001f, 0.05f)
+                ) else layer
+            },
+            strokes = strokes.map { layer ->
+                if ("stroke:${layer.id}" in selectedKeys && !layer.locked) layer.copy(
+                    points = layer.points.mapIndexed { index, value ->
+                        if (index % 2 == 0) scaledX(value) else scaledY(value)
+                    },
+                    width = (layer.width * factor).coerceIn(0.001f, 0.05f)
+                ) else layer
+            }
+        )
+    }
 }
