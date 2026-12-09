@@ -1686,6 +1686,26 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 ) { Text(label) }
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                "− Scale" to 0.9f,
+                "+ Scale" to 1.1f
+            ).forEach { (label, factor) ->
+                Button(
+                    enabled = selectedLayerKeys.value.isNotEmpty(),
+                    onClick = {
+                        val resized = PhotoLayerOperations.scaleSelected(
+                            overlays.toList(), photoShapes.toList(), brushStrokes.toList(),
+                            selectedLayerKeys.value, factor
+                        )
+                        overlays.clear(); overlays.addAll(resized.overlays)
+                        photoShapes.clear(); photoShapes.addAll(resized.shapes)
+                        brushStrokes.clear(); brushStrokes.addAll(resized.strokes)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(label) }
+            }
+        }
         Text(
             "${selectedLayerKeys.value.size} layer(s) selected · locked layers are protected",
             color = Color(0xFFAAA9BD), fontSize = 10.sp
