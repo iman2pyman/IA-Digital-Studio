@@ -242,4 +242,82 @@ internal object PhotoLayerOperations {
             }
         )
     }
+
+    /**
+     * Aligns each selected layer's own bounds to a shared leading, center, or trailing anchor.
+     * axis is "horizontal" or "vertical"; alignment is "start", "center", or "end".
+     */
+    fun alignSelected(
+        overlays: List<PhotoOverlayLayer>,
+        shapes: List<PhotoShapeLayer>,
+        strokes: List<PhotoBrushStroke>,
+        selectedKeys: Set<String>,
+        axis: String,
+        alignment: String
+    ): PhotoLayerTransformResult {
+        require(axis == "horizontal" || axis == "vertical") { "Unsupported alignment axis" }
+        require(alignment == "start" || alignment == "center" || alignment == "end") {
+            "Unsupported alignment"
+        }
+        val horizontal = axis == "horizontal"
+        val coordinates = buildList {
+            overlays.filter { "overlay:${it.id}" in selectedKeys && !it.locked }
+                .forEach { add(if (horizontal) it.x else it.y) }
+            shapes.filter { "shape:${it.id}" in selectedKeys && !it.locked }
+                .forEach {
+                    add(if (horizontal) it.startX else it.startY)
+                    add(if (horizontal) it.endX else it.endY)
+                }
+            strokes.filter { "stroke:${it.id}" in selectedKeys && !it.locked }
+                .forEach { layer ->
+                    layer.points.forEachIndexed { index, value ->
+                        if ((index % 2 == 0) == horizontal) add(value)
+                    }
+                }
+        }
+        if (coordinates.isEmpty()) return PhotoLayerTransformResult(overlays, shapes, strokes)
+        val target = when (alignment) {
+            "start" -> coordinates.minOrNull()!!
+            "center" -> (coordinates.minOrNull()!! + coordinates.maxOrNull()!!) / 2f
+            else -> coordinates.maxOrNull()!!
+        }
+        fun shift(values: List<Float>): Float {
+            if (values.isEmpty()) return 0f
+            val anchor = when (alignment) {
+                "start" -> values.minOrNull()!!
+                "center" -> (values.minOrNull()!! + values.maxOrNull()!!) / 2f
+                else -> values.maxOrNull()!!
+            }
+            return target - anchor
+        }
+        return PhotoLayerTransformResult(
+            overlays = overlays.map { layer ->
+                if ("overlay:${layer.id}" in selectedKeys && !layer.locked) {
+                    if (horizontal) layer.copy(x = (layer.x + shift(listOf(layer.x))).coerceIn(0f, 1f))
+                    else layer.copy(y = (layer.y + shift(listOf(layer.y))).coerceIn(0f, 1f))
+                } else layer
+            },
+            shapes = shapes.map { layer ->
+                if ("shape:${layer.id}" in selectedKeys && !layer.locked) {
+                    val delta = shift(if (horizontal) listOf(layer.startX, layer.endX) else listOf(layer.startY, layer.endY))
+                    if (horizontal) layer.copy(
+                        startX = (layer.startX + delta).coerceIn(0f, 1f),
+                        endX = (layer.endX + delta).coerceIn(0f, 1f)
+                    ) else layer.copy(
+                        startY = (layer.startY + delta).coerceIn(0f, 1f),
+                        endY = (layer.endY + delta).coerceIn(0f, 1f)
+                    )
+                } else layer
+            },
+            strokes = strokes.map { layer ->
+                if ("stroke:${layer.id}" in selectedKeys && !layer.locked) {
+                    val delta = shift(layer.points.filterIndexed { index, _ -> (index % 2 == 0) == horizontal })
+                    layer.copy(points = layer.points.mapIndexed { index, value ->
+                        if ((index % 2 == 0) == horizontal) (value + delta).coerceIn(0f, 1f) else value
+                    })
+                } else layer
+            }
+        )
+    }
+
 }
