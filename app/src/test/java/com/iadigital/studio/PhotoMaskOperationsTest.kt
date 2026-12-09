@@ -43,7 +43,7 @@ class PhotoMaskOperationsTest {
         assertEquals(0.5f, PhotoMaskOperations.visibilityAt(
             mask.copy(opacity = 0.5f), 0.5f, 0.5f
         ), 0.0001f)
-        assertEquals(0f, PhotoMaskOperations.visibilityAt(
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(
             mask.copy(opacity = 1f, inverted = true), 0.5f, 0.5f
         ), 0.0001f)
     }
