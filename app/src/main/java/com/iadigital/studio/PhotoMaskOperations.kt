@@ -1,0 +1,114 @@
+package com.iadigital.studio
+
+/**
+ * One non-destructive brush pass on the photo's alpha mask.
+ * Coordinates and radius are normalized to the source image's shorter dimension.
+ */
+internal data class PhotoMaskStroke(
+    val points: List<Float>,
+    val radius: Float = 0.018f,
+    val opacity: Float = 1f,
+    val mode: String = HIDE,
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val visible: Boolean = true
+) {
+    companion object {
+        const val HIDE = "HIDE"
+        const val REVEAL = "REVEAL"
+    }
+}
+
+/** Persistent mask attached to the source photo, independent from annotation layers. */
+internal data class PhotoLayerMask(
+    val strokes: List<PhotoMaskStroke> = emptyList(),
+    val opacity: Float = 1f,
+    val inverted: Boolean = false,
+    val enabled: Boolean = true
+)
+
+/** Geometry and alpha evaluation for photo masks. Kept platform-independent for testing. */
+internal object PhotoMaskOperations {
+    const val MAX_STROKES = 100
+    const val MAX_POINTS_PER_STROKE = 2000
+
+    fun appendPoint(stroke: PhotoMaskStroke, x: Float, y: Float): PhotoMaskStroke {
+        require(x.isFinite() && y.isFinite()) { "Mask coordinates must be finite" }
+        if (stroke.points.size >= MAX_POINTS_PER_STROKE) return stroke
+        return stroke.copy(points = stroke.points + x.coerceIn(0f, 1f) + y.coerceIn(0f, 1f))
+    }
+
+    fun visibilityAt(
+        mask: PhotoLayerMask,
+        x: Float,
+        y: Float,
+        aspectRatio: Float = 1f
+    ): Float {
+        if (!mask.enabled || !x.isFinite() || !y.isFinite()) return 1f
+        val safeX = x.coerceIn(0f, 1f)
+        val safeY = y.coerceIn(0f, 1f)
+        val ratio = if (aspectRatio.isFinite()) aspectRatio.coerceIn(0.1f, 10f) else 1f
+        var visibility = 1f
+        mask.strokes.take(MAX_STROKES).forEach { stroke ->
+            if (!stroke.visible || stroke.points.size < 2 || stroke.points.size % 2 != 0) return@forEach
+            val radius = (if (stroke.radius.isFinite()) stroke.radius else 0.018f).coerceIn(0.001f, 0.25f)
+            val coverage = (stroke.opacity.coerceFinite(1f).coerceIn(0f, 1f) *
+                mask.opacity.coerceFinite(1f).coerceIn(0f, 1f) *
+                coverageAt(stroke.points, safeX, safeY, ratio, radius)).coerceIn(0f, 1f)
+            visibility = when (stroke.mode) {
+                PhotoMaskStroke.HIDE -> visibility * (1f - coverage)
+                PhotoMaskStroke.REVEAL -> visibility + (1f - visibility) * coverage
+                else -> visibility
+            }
+        }
+        return (if (mask.inverted) 1f - visibility else visibility).coerceIn(0f, 1f)
+    }
+
+    fun sanitize(mask: PhotoLayerMask): PhotoLayerMask = mask.copy(
+        opacity = mask.opacity.coerceFinite(1f).coerceIn(0f, 1f),
+        strokes = mask.strokes.take(MAX_STROKES).mapNotNull { stroke ->
+            val points = stroke.points.take(MAX_POINTS_PER_STROKE).mapNotNull { value ->
+                value.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+            }
+            if (points.size < 2 || points.size % 2 != 0 || stroke.mode !in setOf(
+                    PhotoMaskStroke.HIDE, PhotoMaskStroke.REVEAL
+                )
+            ) null else stroke.copy(
+                points = points,
+                radius = stroke.radius.coerceFinite(0.018f).coerceIn(0.001f, 0.25f),
+                opacity = stroke.opacity.coerceFinite(1f).coerceIn(0f, 1f),
+                id = stroke.id.ifBlank { java.util.UUID.randomUUID().toString() }
+            )
+        }
+    )
+
+    private fun coverageAt(
+        points: List<Float>,
+        x: Float,
+        y: Float,
+        aspectRatio: Float,
+        radius: Float
+    ): Float {
+        fun distanceToSegment(ax: Float, ay: Float, bx: Float, by: Float): Float {
+            val dx = (bx - ax) * aspectRatio
+            val dy = by - ay
+            val px = (x - ax) * aspectRatio
+            val py = y - ay
+            val lengthSquared = dx * dx + dy * dy
+            val t = if (lengthSquared <= 0f) 0f else ((px * dx + py * dy) / lengthSquared).coerceIn(0f, 1f)
+            return kotlin.math.hypot(px - t * dx, py - t * dy)
+        }
+        var distance = Float.POSITIVE_INFINITY
+        var index = 0
+        while (index + 1 < points.size) {
+            val ax = points[index]
+            val ay = points[index + 1]
+            val bx = if (index + 3 < points.size) points[index + 2] else ax
+            val by = if (index + 3 < points.size) points[index + 3] else ay
+            distance = minOf(distance, distanceToSegment(ax, ay, bx, by))
+            index += 2
+        }
+        return (1f - distance / radius).coerceIn(0f, 1f)
+    }
+
+    private fun Float.coerceFinite(fallback: Float): Float = if (isFinite()) this else fallback
+}
