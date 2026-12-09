@@ -33,7 +33,7 @@ internal object PhotoMaskOperations {
 
     fun appendPoint(stroke: PhotoMaskStroke, x: Float, y: Float): PhotoMaskStroke {
         require(x.isFinite() && y.isFinite()) { "Mask coordinates must be finite" }
-        if (stroke.points.size >= MAX_POINTS_PER_STROKE) return stroke
+        if (stroke.points.size + 2 > MAX_POINTS_PER_STROKE) return stroke
         return stroke.copy(points = stroke.points + x.coerceIn(0f, 1f) + y.coerceIn(0f, 1f))
     }
 
@@ -52,7 +52,6 @@ internal object PhotoMaskOperations {
             if (!stroke.visible || stroke.points.size < 2 || stroke.points.size % 2 != 0) return@forEach
             val radius = (if (stroke.radius.isFinite()) stroke.radius else 0.018f).coerceIn(0.001f, 0.25f)
             val coverage = (stroke.opacity.coerceFinite(1f).coerceIn(0f, 1f) *
-                mask.opacity.coerceFinite(1f).coerceIn(0f, 1f) *
                 coverageAt(stroke.points, safeX, safeY, ratio, radius)).coerceIn(0f, 1f)
             visibility = when (stroke.mode) {
                 PhotoMaskStroke.HIDE -> visibility * (1f - coverage)
@@ -60,16 +59,17 @@ internal object PhotoMaskOperations {
                 else -> visibility
             }
         }
-        return (if (mask.inverted) 1f - visibility else visibility).coerceIn(0f, 1f)
+        val orientedVisibility = if (mask.inverted) 1f - visibility else visibility
+        val strength = mask.opacity.coerceFinite(1f).coerceIn(0f, 1f)
+        return (1f - (1f - orientedVisibility) * strength).coerceIn(0f, 1f)
     }
 
     fun sanitize(mask: PhotoLayerMask): PhotoLayerMask = mask.copy(
         opacity = mask.opacity.coerceFinite(1f).coerceIn(0f, 1f),
         strokes = mask.strokes.take(MAX_STROKES).mapNotNull { stroke ->
-            val points = stroke.points.take(MAX_POINTS_PER_STROKE).mapNotNull { value ->
-                value.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
-            }
-            if (points.size < 2 || points.size % 2 != 0 || stroke.mode !in setOf(
+            val rawPoints = stroke.points.take(MAX_POINTS_PER_STROKE)
+            val points = rawPoints.map { it.coerceIn(0f, 1f) }
+            if (rawPoints.any { !it.isFinite() } || points.size < 2 || points.size % 2 != 0 || stroke.mode !in setOf(
                     PhotoMaskStroke.HIDE, PhotoMaskStroke.REVEAL
                 )
             ) null else stroke.copy(
