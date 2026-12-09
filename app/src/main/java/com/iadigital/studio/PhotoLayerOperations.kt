@@ -211,11 +211,19 @@ internal object PhotoLayerOperations {
             },
             shapes = shapes.map { layer ->
                 if ("shape:${layer.id}" in selectedKeys && !layer.locked) {
-                    val start = rotate(layer.startX, layer.startY)
-                    val end = rotate(layer.endX, layer.endY)
+                    val center = rotate(
+                        (layer.startX + layer.endX) / 2f,
+                        (layer.startY + layer.endY) / 2f
+                    )
+                    val oldCenterX = (layer.startX + layer.endX) / 2f
+                    val oldCenterY = (layer.startY + layer.endY) / 2f
+                    val shiftX = center.first - oldCenterX
+                    val shiftY = center.second - oldCenterY
                     layer.copy(
-                        startX = start.first, startY = start.second,
-                        endX = end.first, endY = end.second,
+                        startX = (layer.startX + shiftX).coerceIn(0f, 1f),
+                        startY = (layer.startY + shiftY).coerceIn(0f, 1f),
+                        endX = (layer.endX + shiftX).coerceIn(0f, 1f),
+                        endY = (layer.endY + shiftY).coerceIn(0f, 1f),
                         rotation = (layer.rotation + degrees).let { ((it + 180f) % 360f + 360f) % 360f - 180f }
                     )
                 } else layer
