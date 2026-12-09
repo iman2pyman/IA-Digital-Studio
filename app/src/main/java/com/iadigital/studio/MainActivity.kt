@@ -1746,6 +1746,32 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 ) { Text(label) }
             }
         }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                "Left" to ("horizontal" to "start"),
+                "H-Center" to ("horizontal" to "center"),
+                "Right" to ("horizontal" to "end"),
+                "Top" to ("vertical" to "start"),
+                "V-Center" to ("vertical" to "center"),
+                "Bottom" to ("vertical" to "end")
+            ).forEach { (label, alignment) ->
+                Button(
+                    enabled = selectedLayerKeys.value.isNotEmpty(),
+                    onClick = {
+                        val aligned = PhotoLayerOperations.alignSelected(
+                            overlays.toList(), photoShapes.toList(), brushStrokes.toList(),
+                            selectedLayerKeys.value, alignment.first, alignment.second
+                        )
+                        overlays.clear(); overlays.addAll(aligned.overlays)
+                        photoShapes.clear(); photoShapes.addAll(aligned.shapes)
+                        brushStrokes.clear(); brushStrokes.addAll(aligned.strokes)
+                    },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)
+                ) { Text(label, fontSize = 8.sp, maxLines = 1) }
+            }
+        }
         Text(
             "${selectedLayerKeys.value.size} layer(s) selected · locked layers are protected",
             color = Color(0xFFAAA9BD), fontSize = 10.sp
