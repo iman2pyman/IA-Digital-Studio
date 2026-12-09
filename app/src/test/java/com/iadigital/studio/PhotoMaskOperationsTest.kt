@@ -36,6 +36,19 @@ class PhotoMaskOperationsTest {
     }
 
     @Test
+    fun globalMaskOpacityFadesTheMaskWithoutBreakingInversion() {
+        val stroke = PhotoMaskStroke(points = listOf(0.5f, 0.5f), radius = 0.1f)
+        val mask = PhotoLayerMask(strokes = listOf(stroke), opacity = 0f)
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(mask, 0.5f, 0.5f), 0.0001f)
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(
+            mask.copy(opacity = 0.5f), 0.5f, 0.5f
+        ), 0.0001f)
+        assertEquals(0f, PhotoMaskOperations.visibilityAt(
+            mask.copy(opacity = 1f, inverted = true), 0.5f, 0.5f
+        ), 0.0001f)
+    }
+
+    @Test
     fun appendPointClampsCoordinatesAndRejectsNonFiniteValues() {
         val initial = PhotoMaskStroke(points = listOf(0.2f, 0.3f))
         val appended = PhotoMaskOperations.appendPoint(initial, 2f, -1f)
