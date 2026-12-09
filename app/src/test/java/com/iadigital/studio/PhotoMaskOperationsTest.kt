@@ -17,6 +17,19 @@ class PhotoMaskOperationsTest {
     }
 
     @Test
+    fun featherSoftensMaskBoundaryWithoutChangingItsCenter() {
+        val stroke = PhotoMaskStroke(points = listOf(0.5f, 0.5f), radius = 0.1f)
+        val hard = PhotoLayerMask(strokes = listOf(stroke))
+        val soft = hard.copy(feather = 0.05f)
+        assertEquals(0f, PhotoMaskOperations.visibilityAt(soft, 0.5f, 0.5f), 0.0001f)
+        assertTrue(PhotoMaskOperations.visibilityAt(soft, 0.59f, 0.5f) > 0f)
+        assertTrue(PhotoMaskOperations.visibilityAt(soft, 0.59f, 0.5f) < 1f)
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(
+            PhotoMaskOperations.sanitize(soft.copy(feather = 1f)), 0.7f, 0.5f
+        ), 0.0001f)
+    }
+
+    @Test
     fun hideStrokeReducesVisibilityAtItsPath() {
         val mask = PhotoLayerMask(strokes = listOf(
             PhotoMaskStroke(points = listOf(0.2f, 0.5f, 0.8f, 0.5f), radius = 0.1f)
