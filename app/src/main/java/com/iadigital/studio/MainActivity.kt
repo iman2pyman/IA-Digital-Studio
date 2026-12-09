@@ -925,6 +925,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = if (maskStrokeMode.value == PhotoMaskStroke.REVEAL) Color(0xFF267D88) else StudioSurface)
             ) { Text("Reveal") }
             Button(
+                enabled = maskEditing.value && photoMaskState.value.strokes.isNotEmpty(),
+                onClick = { photoMaskState.value = PhotoMaskOperations.removeLastStroke(photoMaskState.value) }
+            ) { Text("Undo stroke") }
+            Button(
                 enabled = photoMaskState.value.strokes.isNotEmpty(),
                 onClick = { photoMaskState.value = photoMaskState.value.copy(strokes = emptyList()) }
             ) { Text("Clear mask") }
