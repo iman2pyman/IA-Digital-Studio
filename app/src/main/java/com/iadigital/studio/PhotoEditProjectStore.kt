@@ -229,7 +229,8 @@ internal object PhotoEditProjectStore {
                         strokes = strokes,
                         opacity = maskJson.optDouble("opacity", 1.0).toFloat(),
                         inverted = maskJson.optBoolean("inverted", false),
-                        enabled = maskJson.optBoolean("enabled", true)
+                        enabled = maskJson.optBoolean("enabled", true),
+                        feather = maskJson.optDouble("feather", 0.0).toFloat()
                     )
                 } ?: PhotoLayerMask()
             ).sanitized()
@@ -305,6 +306,7 @@ internal object PhotoEditProjectStore {
                 put("opacity", safe.mask.opacity)
                 put("inverted", safe.mask.inverted)
                 put("enabled", safe.mask.enabled)
+                put("feather", safe.mask.feather)
                 put("strokes", JSONArray().apply {
                     safe.mask.strokes.forEach { stroke ->
                         put(JSONObject().apply {
