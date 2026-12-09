@@ -879,29 +879,35 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 }
                 frame.addView(label, params)
             }
-        }, modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)))
+        }, modifier = Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(18.dp)))
         Text("Drawing & retouch", color = StudioCyan, fontWeight = FontWeight.Bold)
         Text("Shape tool", color = Color.White, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
             listOf("free" to "Freehand", "line" to "Line", "rect" to "Rectangle", "ellipse" to "Ellipse").forEach { (mode, label) ->
                 Button(
                     onClick = { shapeMode.value = mode; brushEraser.value = false; brushEnabled.value = true },
                     colors = ButtonDefaults.buttonColors(containerColor = if (shapeMode.value == mode) StudioViolet else StudioSurface),
-                    modifier = Modifier.weight(1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 8.dp)
-                ) { Text(label, fontSize = 10.sp, maxLines = 1) }
+                    modifier = Modifier.width(112.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                ) { Text(label, fontSize = 11.sp, maxLines = 1) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
             Button(
                 onClick = { brushEnabled.value = !brushEnabled.value },
                 colors = ButtonDefaults.buttonColors(containerColor = if (brushEnabled.value) StudioViolet else StudioSurface),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.width(150.dp)
             ) { Text(if (brushEnabled.value) "Drawing ON" else "Draw on photo") }
             Button(
                 onClick = { brushEraser.value = !brushEraser.value },
                 colors = ButtonDefaults.buttonColors(containerColor = if (brushEraser.value) Color(0xFFB05A67) else StudioSurface),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.width(112.dp)
             ) { Text(if (brushEraser.value) "Eraser ON" else "Eraser") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
