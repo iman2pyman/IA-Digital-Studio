@@ -726,7 +726,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             (image as TonePreviewImageView).updateEditorPreview(
                 shadows.value, highlights.value, vibrance.value,
                 rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value,
-                flipHorizontal.value, flipVertical.value
+                flipHorizontal.value, flipVertical.value,
+                photoMaskState.value
             )
             image.rotation = 0f
             image.scaleX = 1f
@@ -741,15 +742,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 eraser = brushEraser.value,
                 imageWidth = image.drawable?.intrinsicWidth ?: 0,
                 imageHeight = image.drawable?.intrinsicHeight ?: 0,
-                strokes = brushStrokes.toList() + photoMaskState.value.strokes.map { maskStroke ->
-                    PhotoBrushStroke(
-                        points = maskStroke.points,
-                        color = if (maskStroke.mode == PhotoMaskStroke.HIDE) "#BFFF4968" else "#BF56D9E8",
-                        width = (maskStroke.radius * 2f).coerceIn(0.002f, 0.5f),
-                        visible = maskStroke.visible,
-                        id = "mask-preview:${maskStroke.id}"
-                    )
-                },
+                strokes = brushStrokes.toList(),
                 shapes = photoShapes.toList(),
                 overlays = overlays.toList(),
                 layerOrder = layerOrder.toList(),
@@ -2048,7 +2041,8 @@ private class TonePreviewImageView(context: Context, uri: Uri) : ImageView(conte
         cropOffsetX: Float,
         cropOffsetY: Float,
         flipHorizontal: Boolean,
-        flipVertical: Boolean
+        flipVertical: Boolean,
+        mask: PhotoLayerMask = PhotoLayerMask()
     ) {
         val source = pristine ?: return
         var transformed: android.graphics.Bitmap = source
@@ -2086,10 +2080,16 @@ private class TonePreviewImageView(context: Context, uri: Uri) : ImageView(conte
         if (toned !== cropped && toned !== output && !toned.isRecycled) toned.recycle()
         if (cropped !== transformed && cropped !== output && !cropped.isRecycled) cropped.recycle()
         if (transformed !== source && transformed !== output && !transformed.isRecycled) transformed.recycle()
+        val preview = if (mask.enabled && mask.strokes.isNotEmpty()) {
+            android.graphics.Bitmap.createBitmap(output).also {
+                PhotoMaskBitmapRenderer.apply(it, mask)
+            }
+        } else output
+        if (preview !== output && output !== source && !output.isRecycled) output.recycle()
         val previous = rendered
-        setImageBitmap(output)
-        rendered = output.takeIf { it !== source }
-        if (previous != null && previous !== output && !previous.isRecycled) previous.recycle()
+        setImageBitmap(preview)
+        rendered = preview.takeIf { it !== source }
+        if (previous != null && previous !== preview && !previous.isRecycled) previous.recycle()
     }
 
     fun updateTone(shadows: Float, highlights: Float, vibrance: Float) {
