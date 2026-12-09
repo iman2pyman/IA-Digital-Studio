@@ -100,13 +100,16 @@ class PhotoLayerOperationsTest {
     @Test
     fun scaleSelectedClampsCoordinatesAndIgnoresLockedLayers() {
         val editable = PhotoOverlayLayer(id = "edge", text = "edge", x = 0.9f, y = 0.9f)
+        val second = PhotoOverlayLayer(id = "anchor", text = "anchor", x = 0.7f, y = 0.7f)
         val locked = PhotoOverlayLayer(id = "fixed", text = "fixed", x = 0.1f, y = 0.1f, locked = true)
         val result = PhotoLayerOperations.scaleSelected(
-            listOf(editable, locked), emptyList(), emptyList(),
-            setOf("overlay:edge", "overlay:fixed"), 4f
+            listOf(editable, second, locked), emptyList(), emptyList(),
+            setOf("overlay:edge", "overlay:anchor", "overlay:fixed"), 4f
         )
         assertEquals(1f, result.overlays[0].x, 0f)
         assertEquals(1f, result.overlays[0].y, 0f)
-        assertEquals(locked, result.overlays[1])
+        assertEquals(0.5f, result.overlays[1].x, 0.0001f)
+        assertEquals(0.5f, result.overlays[1].y, 0.0001f)
+        assertEquals(locked, result.overlays[2])
     }
 }
