@@ -1664,6 +1664,24 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 modifier = Modifier.weight(1.2f)
             ) { Text("Delete unlocked") }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                enabled = selectedLayerKeys.value.isNotEmpty(),
+                onClick = {
+                    layerOrder.clear()
+                    layerOrder.addAll(PhotoLayerSelection.moveInStack(layerOrder.toList(), selectedLayerKeys.value, -1))
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Send group back") }
+            Button(
+                enabled = selectedLayerKeys.value.isNotEmpty(),
+                onClick = {
+                    layerOrder.clear()
+                    layerOrder.addAll(PhotoLayerSelection.moveInStack(layerOrder.toList(), selectedLayerKeys.value, 1))
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Bring group forward") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             listOf(
                 "←" to Pair(-0.01f, 0f),
