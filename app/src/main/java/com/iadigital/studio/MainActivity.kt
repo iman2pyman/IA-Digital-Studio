@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -1748,7 +1750,10 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
             listOf(
                 "Left" to ("horizontal" to "start"),
                 "H-Center" to ("horizontal" to "center"),
@@ -1768,9 +1773,9 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                         photoShapes.clear(); photoShapes.addAll(aligned.shapes)
                         brushStrokes.clear(); brushStrokes.addAll(aligned.strokes)
                     },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 6.dp)
-                ) { Text(label, fontSize = 8.sp, maxLines = 1) }
+                    modifier = Modifier.width(88.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                ) { Text(label, fontSize = 11.sp, maxLines = 1) }
             }
         }
         Text(
