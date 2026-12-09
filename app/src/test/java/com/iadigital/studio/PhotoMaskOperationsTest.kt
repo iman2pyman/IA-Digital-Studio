@@ -6,6 +6,17 @@ import org.junit.Test
 
 class PhotoMaskOperationsTest {
     @Test
+    fun removeLastStrokeOnlyRemovesMostRecentMaskOperation() {
+        val first = PhotoMaskStroke(points = listOf(0.2f, 0.5f))
+        val second = first.copy(points = listOf(0.8f, 0.5f))
+        val mask = PhotoLayerMask(strokes = listOf(first, second), inverted = true)
+        val updated = PhotoMaskOperations.removeLastStroke(mask)
+        assertEquals(listOf(first), updated.strokes)
+        assertTrue(updated.inverted)
+        assertEquals(emptyList<PhotoMaskStroke>(), PhotoMaskOperations.removeLastStroke(updated).strokes)
+    }
+
+    @Test
     fun hideStrokeReducesVisibilityAtItsPath() {
         val mask = PhotoLayerMask(strokes = listOf(
             PhotoMaskStroke(points = listOf(0.2f, 0.5f, 0.8f, 0.5f), radius = 0.1f)
