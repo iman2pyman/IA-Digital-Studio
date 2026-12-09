@@ -1,7 +1,6 @@
 package com.iadigital.studio
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,6 +56,6 @@ class PhotoMaskOperationsTest {
         assertEquals(1, safe.strokes.size)
         assertEquals(0.25f, safe.strokes.single().radius, 0f)
         assertEquals(0f, safe.strokes.single().opacity, 0f)
-        assertFalse(safe.strokes.single().visible.not())
+        assertTrue(safe.strokes.single().visible)
     }
 }
