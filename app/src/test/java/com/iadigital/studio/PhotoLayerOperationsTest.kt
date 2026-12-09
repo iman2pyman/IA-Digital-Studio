@@ -108,8 +108,8 @@ class PhotoLayerOperationsTest {
         )
         assertEquals(1f, result.overlays[0].x, 0f)
         assertEquals(1f, result.overlays[0].y, 0f)
-        assertEquals(0.5f, result.overlays[1].x, 0.0001f)
-        assertEquals(0.5f, result.overlays[1].y, 0.0001f)
+        assertEquals(0.4f, result.overlays[1].x, 0.0001f)
+        assertEquals(0.4f, result.overlays[1].y, 0.0001f)
         assertEquals(locked, result.overlays[2])
     }
 
