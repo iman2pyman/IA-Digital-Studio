@@ -157,4 +157,42 @@ class PhotoLayerOperationsTest {
         assertEquals(0.9f, result.overlays[1].y, 0.0001f)
         assertEquals(other, result.overlays[2])
     }
+
+    @Test
+    fun alignSelectedAlignsMixedLayersAndPreservesLockedAndUnselectedLayers() {
+        val overlay = PhotoOverlayLayer(id = "o", text = "title", x = 0.2f, y = 0.3f)
+        val shape = PhotoShapeLayer(id = "s", kind = "rect", startX = 0.4f, startY = 0.5f, endX = 0.6f, endY = 0.7f)
+        val stroke = PhotoBrushStroke(id = "b", points = listOf(0.3f, 0.2f, 0.8f, 0.9f))
+        val locked = PhotoOverlayLayer(id = "locked", text = "fixed", x = 0.95f, y = 0.95f, locked = true)
+        val other = PhotoOverlayLayer(id = "other", text = "other", x = 0.1f, y = 0.1f)
+        val result = PhotoLayerOperations.alignSelected(
+            listOf(overlay, locked, other), listOf(shape), listOf(stroke),
+            setOf("overlay:o", "overlay:locked", "shape:s", "stroke:b"),
+            axis = "horizontal", alignment = "start"
+        )
+        assertEquals(0.2f, result.overlays[0].x, 0.0001f)
+        assertEquals(0.2f, result.shapes[0].startX, 0.0001f)
+        assertEquals(0.4f, result.shapes[0].endX, 0.0001f)
+        assertEquals(0.2f, result.strokes[0].points[0], 0.0001f)
+        assertEquals(0.7f, result.strokes[0].points[2], 0.0001f)
+        assertEquals(locked, result.overlays[1])
+        assertEquals(other, result.overlays[2])
+    }
+
+    @Test
+    fun alignSelectedCentersEachLayerForVerticalAlignment() {
+        val first = PhotoOverlayLayer(id = "first", text = "first", x = 0.2f, y = 0.2f)
+        val second = PhotoOverlayLayer(id = "second", text = "second", x = 0.8f, y = 0.8f)
+        val shape = PhotoShapeLayer(id = "shape", kind = "rect", startX = 0.3f, startY = 0.3f, endX = 0.7f, endY = 0.7f)
+        val result = PhotoLayerOperations.alignSelected(
+            listOf(first, second), listOf(shape), emptyList(),
+            setOf("overlay:first", "overlay:second", "shape:shape"),
+            axis = "vertical", alignment = "center"
+        )
+        assertEquals(0.2f, result.overlays[0].y, 0.0001f)
+        assertEquals(0.8f, result.overlays[1].y, 0.0001f)
+        assertEquals(0.2f, result.shapes[0].startY, 0.0001f)
+        assertEquals(0.6f, result.shapes[0].endY, 0.0001f)
+    }
+
 }
