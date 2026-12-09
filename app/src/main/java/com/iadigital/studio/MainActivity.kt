@@ -910,42 +910,51 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 modifier = Modifier.width(112.dp)
             ) { Text(if (brushEraser.value) "Eraser ON" else "Eraser") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
             Button(
                 enabled = brushStrokes.any { !it.locked },
                 onClick = {
                     val removableIndex = brushStrokes.indexOfLast { !it.locked }
                     if (removableIndex >= 0) brushStrokes.removeAt(removableIndex)
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.width(132.dp)
             ) { Text("Undo stroke") }
             Button(
                 enabled = brushStrokes.any { !it.locked },
                 onClick = { brushStrokes.removeAll { !it.locked } },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.width(132.dp)
             ) { Text("Clear strokes") }
         }
         if (shapeMode.value != "free") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            ) {
                 Button(
                     enabled = photoShapes.isNotEmpty(),
                     onClick = { photoShapes.removeAt(photoShapes.lastIndex) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.width(132.dp)
                 ) { Text("Undo shape") }
                 Button(
                     enabled = photoShapes.isNotEmpty(),
                     onClick = { photoShapes.clear() },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.width(132.dp)
                 ) { Text("Clear shapes") }
             }
         }
         Text(if (shapeMode.value == "free") "Brush color" else "Shape color", color = Color.White, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
             listOf("#FFFFFFFF", "#FFFF5252", "#FFFFD740", "#FF40C4FF", "#FF69F0AE").forEach { color ->
                 Button(
                     onClick = { brushColor.value = color },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(android.graphics.Color.parseColor(color))),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(52.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp)
                 ) { Text(if (brushColor.value == color) "✓" else " ") }
             }
