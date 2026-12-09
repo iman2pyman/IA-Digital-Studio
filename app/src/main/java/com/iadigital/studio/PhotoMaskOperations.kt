@@ -95,7 +95,7 @@ internal object PhotoMaskOperations {
             val py = y - ay
             val lengthSquared = dx * dx + dy * dy
             val t = if (lengthSquared <= 0f) 0f else ((px * dx + py * dy) / lengthSquared).coerceIn(0f, 1f)
-            return kotlin.math.hypot(px - t * dx, py - t * dy)
+            return kotlin.math.hypot((px - t * dx).toDouble(), (py - t * dy).toDouble()).toFloat()
         }
         var distance = Float.POSITIVE_INFINITY
         var index = 0
