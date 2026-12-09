@@ -52,4 +52,26 @@ class PhotoLayerSelectionTest {
             )
         )
     }
+
+    @Test
+    fun moveInStackMovesSelectedLayersOneSlotAndKeepsTheirRelativeOrder() {
+        val stack = listOf("a", "b", "c", "d", "e")
+        val selected = linkedSetOf("b", "d")
+
+        assertEquals(
+            listOf("b", "a", "d", "c", "e"),
+            PhotoLayerSelection.moveInStack(stack, selected, -1)
+        )
+        assertEquals(
+            listOf("a", "c", "b", "e", "d"),
+            PhotoLayerSelection.moveInStack(stack, selected, 1)
+        )
+    }
+
+    @Test
+    fun moveInStackDoesNotMoveWhenSelectionAlreadyAtBoundary() {
+        val stack = listOf("a", "b", "c")
+        assertEquals(stack, PhotoLayerSelection.moveInStack(stack, setOf("a"), -1))
+        assertEquals(stack, PhotoLayerSelection.moveInStack(stack, setOf("c"), 1))
+    }
 }
