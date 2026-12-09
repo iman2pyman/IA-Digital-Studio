@@ -206,7 +206,11 @@ internal object PhotoLayerOperations {
             overlays = overlays.map { layer ->
                 if ("overlay:${layer.id}" in selectedKeys && !layer.locked) {
                     val point = rotate(layer.x, layer.y)
-                    layer.copy(x = point.first, y = point.second)
+                    layer.copy(
+                        x = point.first,
+                        y = point.second,
+                        rotation = (layer.rotation + degrees).let { ((it + 180f) % 360f + 360f) % 360f - 180f }
+                    )
                 } else layer
             },
             shapes = shapes.map { layer ->
