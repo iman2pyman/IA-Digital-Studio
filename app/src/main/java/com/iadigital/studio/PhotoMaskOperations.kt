@@ -31,6 +31,8 @@ internal object PhotoMaskOperations {
     const val MAX_STROKES = 100
     const val MAX_POINTS_PER_STROKE = 2000
 
+    fun removeLastStroke(mask: PhotoLayerMask): PhotoLayerMask = mask.copy(strokes = mask.strokes.dropLast(1))
+
     fun appendPoint(stroke: PhotoMaskStroke, x: Float, y: Float): PhotoMaskStroke {
         require(x.isFinite() && y.isFinite()) { "Mask coordinates must be finite" }
         if (stroke.points.size + 2 > MAX_POINTS_PER_STROKE) return stroke
