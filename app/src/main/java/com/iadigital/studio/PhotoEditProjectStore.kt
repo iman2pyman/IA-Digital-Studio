@@ -93,7 +93,8 @@ internal data class PhotoEditProject(
     val brushStrokes: List<PhotoBrushStroke> = emptyList(),
     val shapes: List<PhotoShapeLayer> = emptyList(),
     /** Bottom-to-top stack order using stroke:<id>, shape:<id>, and overlay:<id> keys. */
-    val layerOrder: List<String> = emptyList()
+    val layerOrder: List<String> = emptyList(),
+    val mask: PhotoLayerMask = PhotoLayerMask()
 )
 
 internal object PhotoEditProjectStore {
@@ -204,7 +205,33 @@ internal object PhotoEditProjectStore {
                     (0 until minOf(array.length(), 240)).mapNotNull { index ->
                         array.optString(index).takeIf { it.isNotBlank() }
                     }
-                }.orEmpty()
+                }.orEmpty(),
+                mask = json.optJSONObject("mask")?.let { maskJson ->
+                    val strokes = maskJson.optJSONArray("strokes")?.let { array ->
+                        (0 until minOf(array.length(), PhotoMaskOperations.MAX_STROKES)).mapNotNull { index ->
+                            val item = array.optJSONObject(index) ?: return@mapNotNull null
+                            val rawPoints = item.optJSONArray("points") ?: return@mapNotNull null
+                            val points = (0 until minOf(rawPoints.length(), PhotoMaskOperations.MAX_POINTS_PER_STROKE))
+                                .mapNotNull { pointIndex ->
+                                    rawPoints.optDouble(pointIndex).toFloat().takeIf { it.isFinite() }
+                                }
+                            if (points.size < 2 || points.size % 2 != 0) null else PhotoMaskStroke(
+                                points = points,
+                                radius = item.optDouble("radius", 0.018).toFloat(),
+                                opacity = item.optDouble("opacity", 1.0).toFloat(),
+                                mode = item.optString("mode", PhotoMaskStroke.HIDE),
+                                id = item.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                                visible = item.optBoolean("visible", true)
+                            )
+                        }
+                    }.orEmpty()
+                    PhotoLayerMask(
+                        strokes = strokes,
+                        opacity = maskJson.optDouble("opacity", 1.0).toFloat(),
+                        inverted = maskJson.optBoolean("inverted", false),
+                        enabled = maskJson.optBoolean("enabled", true)
+                    )
+                } ?: PhotoLayerMask()
             ).sanitized()
         }.getOrDefault(PhotoEditProject())
     }
@@ -273,6 +300,23 @@ internal object PhotoEditProjectStore {
             })
             put("layerOrder", JSONArray().apply {
                 safe.layerOrder.forEach { put(it) }
+            })
+            put("mask", JSONObject().apply {
+                put("opacity", safe.mask.opacity)
+                put("inverted", safe.mask.inverted)
+                put("enabled", safe.mask.enabled)
+                put("strokes", JSONArray().apply {
+                    safe.mask.strokes.forEach { stroke ->
+                        put(JSONObject().apply {
+                            put("points", JSONArray(stroke.points))
+                            put("radius", stroke.radius)
+                            put("opacity", stroke.opacity)
+                            put("mode", stroke.mode)
+                            put("id", stroke.id)
+                            put("visible", stroke.visible)
+                        })
+                    }
+                })
             })
             put("overlays", JSONArray().apply {
                 safe.overlays.forEach { layer ->
@@ -390,6 +434,7 @@ internal object PhotoEditProjectStore {
                 lineSpacing = safe(layer.lineSpacing, 0f, -0.25f, 1f)
             )
         },
+        mask = PhotoMaskOperations.sanitize(mask),
         layerOrder = run {
             val validKeys = buildList {
                 brushStrokes.take(100).forEach { add("stroke:${it.id}") }
