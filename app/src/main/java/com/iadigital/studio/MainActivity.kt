@@ -1732,12 +1732,20 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                     key.startsWith("shape:") -> photoShapes.firstOrNull { "shape:${it.id}" == key }?.locked ?: false
                     else -> brushStrokes.firstOrNull { "stroke:${it.id}" == key }?.locked ?: false
                 }
+                val layerGroupId = when {
+                    key.startsWith("overlay:") -> overlays.firstOrNull { "overlay:${it.id}" == key }?.groupId
+                    key.startsWith("shape:") -> photoShapes.firstOrNull { "shape:${it.id}" == key }?.groupId
+                    else -> brushStrokes.firstOrNull { "stroke:${it.id}" == key }?.groupId
+                }
                 Row(Modifier.fillMaxWidth().background(if (selectedLayerKey.value == key || key in selectedLayerKeys.value) Color(0xFF30264A) else StudioSurface, RoundedCornerShape(10.dp)).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("${orderIndex + 1}. $label", color = if (layerVisible) Color.White else Color(0xFF888899), fontSize = 12.sp)
-                        Text(listOf(if (layerVisible) "Visible" else "Hidden", if (layerLocked) "Locked" else "Unlocked").joinToString(" · "),
-                            color = Color(0xFFAAA9BD), fontSize = 10.sp)
+                        Text(
+                            (listOf(if (layerVisible) "Visible" else "Hidden", if (layerLocked) "Locked" else "Unlocked") +
+                                listOfNotNull(layerGroupId?.let { "Group ${it.take(6)}" })).joinToString(" · "),
+                            color = Color(0xFFAAA9BD), fontSize = 10.sp
+                        )
                     }
                     Button(onClick = {
                         val groupId = when {
