@@ -189,10 +189,10 @@ class PhotoLayerOperationsTest {
             setOf("overlay:first", "overlay:second", "shape:shape"),
             axis = "vertical", alignment = "center"
         )
-        assertEquals(0.2f, result.overlays[0].y, 0.0001f)
-        assertEquals(0.8f, result.overlays[1].y, 0.0001f)
-        assertEquals(0.2f, result.shapes[0].startY, 0.0001f)
-        assertEquals(0.6f, result.shapes[0].endY, 0.0001f)
+        assertEquals(0.5f, result.overlays[0].y, 0.0001f)
+        assertEquals(0.5f, result.overlays[1].y, 0.0001f)
+        assertEquals(0.3f, result.shapes[0].startY, 0.0001f)
+        assertEquals(0.7f, result.shapes[0].endY, 0.0001f)
     }
 
 }
