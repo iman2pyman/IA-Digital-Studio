@@ -1706,6 +1706,26 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 ) { Text(label) }
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                "↶ Rotate" to -15f,
+                "Rotate ↷" to 15f
+            ).forEach { (label, degrees) ->
+                Button(
+                    enabled = selectedLayerKeys.value.isNotEmpty(),
+                    onClick = {
+                        val rotated = PhotoLayerOperations.rotateSelected(
+                            overlays.toList(), photoShapes.toList(), brushStrokes.toList(),
+                            selectedLayerKeys.value, degrees
+                        )
+                        overlays.clear(); overlays.addAll(rotated.overlays)
+                        photoShapes.clear(); photoShapes.addAll(rotated.shapes)
+                        brushStrokes.clear(); brushStrokes.addAll(rotated.strokes)
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(label) }
+            }
+        }
         Text(
             "${selectedLayerKeys.value.size} layer(s) selected · locked layers are protected",
             color = Color(0xFFAAA9BD), fontSize = 10.sp
