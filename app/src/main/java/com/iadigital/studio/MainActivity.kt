@@ -2283,12 +2283,13 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         } ?: return false
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
         val pixelCount = bounds.outWidth.toLong() * bounds.outHeight.toLong()
-        if (pixelCount > Long.MAX_VALUE / 14L) return false
+        val bytesPerPixel = if (mask.enabled && mask.strokes.isNotEmpty()) 22L else 14L
+        if (pixelCount > Long.MAX_VALUE / bytesPerPixel) return false
         val runtime = Runtime.getRuntime()
         val usedHeap = runtime.totalMemory() - runtime.freeMemory()
         val availableHeap = (runtime.maxMemory() - usedHeap).coerceAtLeast(0L)
-        // Reserve headroom for source, transform, tone-map, and encoder buffers.
-        val estimatedPeakBytes = pixelCount * if (mask.enabled && mask.strokes.isNotEmpty()) 22L else 14L
+        // Reserve headroom for source, transform, tone-map, mask and encoder buffers.
+        val estimatedPeakBytes = pixelCount * bytesPerPixel
         if (estimatedPeakBytes > (availableHeap / 5L) * 4L) return false
         val source = context.contentResolver.openInputStream(uri)?.use {
             android.graphics.BitmapFactory.decodeStream(it)
