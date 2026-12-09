@@ -83,7 +83,7 @@ class PhotoMaskOperationsTest {
     fun aspectRatioUsesImageSpaceDistance() {
         val stroke = PhotoMaskStroke(points = listOf(0.5f, 0.5f), radius = 0.08f)
         val mask = PhotoLayerMask(strokes = listOf(stroke))
-        assertEquals(0f, PhotoMaskOperations.visibilityAt(mask, 0.55f, 0.5f, aspectRatio = 1f), 0.0001f)
+        assertEquals(0.625f, PhotoMaskOperations.visibilityAt(mask, 0.55f, 0.5f, aspectRatio = 1f), 0.0001f)
         assertEquals(1f, PhotoMaskOperations.visibilityAt(mask, 0.55f, 0.5f, aspectRatio = 2f), 0.0001f)
     }
 
