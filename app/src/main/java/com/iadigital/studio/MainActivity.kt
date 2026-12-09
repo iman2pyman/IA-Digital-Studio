@@ -947,6 +947,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         ) {
             listOf("free" to "Freehand", "line" to "Line", "rect" to "Rectangle", "ellipse" to "Ellipse").forEach { (mode, label) ->
                 Button(
+                    enabled = !maskEditing.value,
                     onClick = { shapeMode.value = mode; brushEraser.value = false; brushEnabled.value = true },
                     colors = ButtonDefaults.buttonColors(containerColor = if (shapeMode.value == mode) StudioViolet else StudioSurface),
                     modifier = Modifier.width(112.dp),
@@ -959,11 +960,13 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
         ) {
             Button(
+                enabled = !maskEditing.value,
                 onClick = { brushEnabled.value = !brushEnabled.value },
                 colors = ButtonDefaults.buttonColors(containerColor = if (brushEnabled.value) StudioViolet else StudioSurface),
                 modifier = Modifier.width(150.dp)
             ) { Text(if (brushEnabled.value) "Drawing ON" else "Draw on photo") }
             Button(
+                enabled = !maskEditing.value,
                 onClick = { brushEraser.value = !brushEraser.value },
                 colors = ButtonDefaults.buttonColors(containerColor = if (brushEraser.value) Color(0xFFB05A67) else StudioSurface),
                 modifier = Modifier.width(112.dp)
