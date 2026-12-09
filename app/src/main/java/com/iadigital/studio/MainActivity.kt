@@ -912,11 +912,12 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         ) {
             Button(
                 onClick = {
-                    maskEditing.value = !maskEditing.value
+                    val enableMask = !maskEditing.value
+                    maskEditing.value = enableMask
                     shapeMode.value = "free"
                     brushEraser.value = false
-                    brushEnabled.value = !maskEditing.value || true
-                    if (maskEditing.value) brushColor.value = "#FFFF4968"
+                    brushEnabled.value = enableMask
+                    if (enableMask) brushColor.value = "#FFFF4968"
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = if (maskEditing.value) StudioViolet else StudioSurface)
             ) { Text(if (maskEditing.value) "Mask brush ON" else "Photo mask") }
@@ -2331,7 +2332,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         android.graphics.Canvas(toned), toned.width, toned.height,
         brushStrokes, shapes, overlays, layerOrder, toned, context
     )
-    applyPhotoLayerMask(toned, mask)
+    PhotoMaskBitmapRenderer.apply(toned, mask, flattenToWhite = exportFormat == "JPEG")
     var outputUri: Uri? = null
     var outputCommitted = false
     val values = android.content.ContentValues().apply {
