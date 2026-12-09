@@ -1668,16 +1668,18 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             Button(
                 enabled = selectedLayerKeys.value.isNotEmpty(),
                 onClick = {
+                    val reordered = PhotoLayerSelection.moveInStack(layerOrder.toList(), selectedLayerKeys.value, -1)
                     layerOrder.clear()
-                    layerOrder.addAll(PhotoLayerSelection.moveInStack(layerOrder.toList(), selectedLayerKeys.value, -1))
+                    layerOrder.addAll(reordered)
                 },
                 modifier = Modifier.weight(1f)
             ) { Text("Send group back") }
             Button(
                 enabled = selectedLayerKeys.value.isNotEmpty(),
                 onClick = {
+                    val reordered = PhotoLayerSelection.moveInStack(layerOrder.toList(), selectedLayerKeys.value, 1)
                     layerOrder.clear()
-                    layerOrder.addAll(PhotoLayerSelection.moveInStack(layerOrder.toList(), selectedLayerKeys.value, 1))
+                    layerOrder.addAll(reordered)
                 },
                 modifier = Modifier.weight(1f)
             ) { Text("Bring group forward") }
