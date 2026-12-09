@@ -580,6 +580,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val brushWidth = remember(asset.uri) { mutableStateOf(0.008f) }
     val eraserWidth = remember(asset.uri) { mutableStateOf(0.018f) }
     val brushOpacity = remember(asset.uri) { mutableStateOf(1f) }
+    val maskEditing = remember(asset.uri) { mutableStateOf(false) }
+    val maskStrokeMode = remember(asset.uri) { mutableStateOf(PhotoMaskStroke.HIDE) }
     val overlayInput = remember(asset.uri) { mutableStateOf("") }
     val brightness = remember(asset.uri) { mutableStateOf(savedProject.brightness) }
     val contrast = remember(asset.uri) { mutableStateOf(savedProject.contrast) }
@@ -739,7 +741,15 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 eraser = brushEraser.value,
                 imageWidth = image.drawable?.intrinsicWidth ?: 0,
                 imageHeight = image.drawable?.intrinsicHeight ?: 0,
-                strokes = brushStrokes.toList(),
+                strokes = brushStrokes.toList() + photoMaskState.value.strokes.map { maskStroke ->
+                    PhotoBrushStroke(
+                        points = maskStroke.points,
+                        color = if (maskStroke.mode == PhotoMaskStroke.HIDE) "#BFFF4968" else "#BF56D9E8",
+                        width = (maskStroke.radius * 2f).coerceIn(0.002f, 0.5f),
+                        visible = maskStroke.visible,
+                        id = "mask-preview:${maskStroke.id}"
+                    )
+                },
                 shapes = photoShapes.toList(),
                 overlays = overlays.toList(),
                 layerOrder = layerOrder.toList(),
@@ -767,7 +777,22 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 } else null,
                 shapeMode = shapeMode.value,
                 onStrokeFinished = { stroke ->
-                    if (brushStrokes.size < 100) {
+                    if (maskEditing.value) {
+                        val mask = photoMaskState.value
+                        if (mask.strokes.size < PhotoMaskOperations.MAX_STROKES) {
+                            val maskStroke = PhotoMaskStroke(
+                                points = stroke.points,
+                                radius = (stroke.width / 2f).coerceIn(0.001f, 0.25f),
+                                opacity = brushOpacity.value,
+                                mode = maskStrokeMode.value
+                            )
+                            photoMaskState.value = mask.copy(
+                                strokes = mask.strokes + PhotoMaskOperations.sanitize(
+                                    PhotoLayerMask(strokes = listOf(maskStroke))
+                                ).strokes
+                            )
+                        }
+                    } else if (brushStrokes.size < 100) {
                         brushStrokes.add(stroke)
                         layerOrder.add("stroke:${stroke.id}")
                     }
@@ -881,6 +906,46 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
             }
         }, modifier = Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(18.dp)))
         Text("Drawing & retouch", color = StudioCyan, fontWeight = FontWeight.Bold)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        ) {
+            Button(
+                onClick = {
+                    maskEditing.value = !maskEditing.value
+                    shapeMode.value = "free"
+                    brushEraser.value = false
+                    brushEnabled.value = !maskEditing.value || true
+                    if (maskEditing.value) brushColor.value = "#FFFF4968"
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = if (maskEditing.value) StudioViolet else StudioSurface)
+            ) { Text(if (maskEditing.value) "Mask brush ON" else "Photo mask") }
+            Button(
+                enabled = maskEditing.value,
+                onClick = { maskStrokeMode.value = PhotoMaskStroke.HIDE },
+                colors = ButtonDefaults.buttonColors(containerColor = if (maskStrokeMode.value == PhotoMaskStroke.HIDE) Color(0xFF9B4358) else StudioSurface)
+            ) { Text("Hide") }
+            Button(
+                enabled = maskEditing.value,
+                onClick = { maskStrokeMode.value = PhotoMaskStroke.REVEAL },
+                colors = ButtonDefaults.buttonColors(containerColor = if (maskStrokeMode.value == PhotoMaskStroke.REVEAL) Color(0xFF267D88) else StudioSurface)
+            ) { Text("Reveal") }
+            Button(
+                enabled = photoMaskState.value.strokes.isNotEmpty(),
+                onClick = { photoMaskState.value = photoMaskState.value.copy(strokes = emptyList()) }
+            ) { Text("Clear mask") }
+            Button(
+                enabled = photoMaskState.value.strokes.isNotEmpty(),
+                onClick = { photoMaskState.value = photoMaskState.value.copy(inverted = !photoMaskState.value.inverted) }
+            ) { Text(if (photoMaskState.value.inverted) "Invert: ON" else "Invert") }
+        }
+        if (maskEditing.value) {
+            Text("Mask brush size: ${(brushWidth.value * 1000).toInt()}", color = Color.White, fontSize = 12.sp)
+            Slider(value = brushWidth.value, onValueChange = { brushWidth.value = it }, valueRange = 0.004f..0.12f)
+            Text("Mask opacity: ${(brushOpacity.value * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+            Slider(value = brushOpacity.value, onValueChange = { brushOpacity.value = it }, valueRange = 0.05f..1f)
+            Text("Transparent mask output is preserved in PNG. JPEG cannot store transparency.", color = StudioCyan, fontSize = 11.sp)
+        }
         Text("Shape tool", color = Color.White, fontSize = 12.sp)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1946,7 +2011,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         Button(enabled = !saving.value, onClick = {
             saving.value = true
             scope.launch {
-                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList(), layerOrder.toList()) }
+                val ok = withContext(Dispatchers.IO) { saveEditedImage(context, asset.uri, brightness.value, contrast.value, saturation.value, rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value, flipHorizontal.value, flipVertical.value, temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, exportFormat.value, jpegQuality.value.toInt(), vibrance.value, exposure.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList(), layerOrder.toList(), photoMaskState.value) }
                 saving.value = false
                 status.value = if (ok) "Saved in Pictures/IA Digital Studio" else "Export failed · check image size, format, and available memory"
             }
@@ -2209,7 +2274,7 @@ private fun resolvePhotoTypeface(context: Context, fontFamily: String, kind: Str
     }
 }
 
-private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList(), layerOrder: List<String> = emptyList()): Boolean {
+private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contrast: Float, saturation: Float, rotation: Float, cropRatio: Float, cropOffsetX: Float, cropOffsetY: Float, preset: String, flipHorizontal: Boolean, flipVertical: Boolean, temperature: Float, tint: Float, hue: Float, vignette: Float, shadows: Float, highlights: Float, exportFormat: String, jpegQuality: Int, vibrance: Float, exposure: Float, overlays: List<PhotoOverlayLayer> = emptyList(), brushStrokes: List<PhotoBrushStroke> = emptyList(), shapes: List<PhotoShapeLayer> = emptyList(), layerOrder: List<String> = emptyList(), mask: PhotoLayerMask = PhotoLayerMask()): Boolean {
     return try {
         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use {
@@ -2222,7 +2287,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         val usedHeap = runtime.totalMemory() - runtime.freeMemory()
         val availableHeap = (runtime.maxMemory() - usedHeap).coerceAtLeast(0L)
         // Reserve headroom for source, transform, tone-map, and encoder buffers.
-        val estimatedPeakBytes = pixelCount * 14L
+        val estimatedPeakBytes = pixelCount * if (mask.enabled && mask.strokes.isNotEmpty()) 18L else 14L
         if (estimatedPeakBytes > (availableHeap / 5L) * 4L) return false
         val source = context.contentResolver.openInputStream(uri)?.use {
             android.graphics.BitmapFactory.decodeStream(it)
@@ -2266,6 +2331,7 @@ private fun saveEditedImage(context: Context, uri: Uri, brightness: Float, contr
         android.graphics.Canvas(toned), toned.width, toned.height,
         brushStrokes, shapes, overlays, layerOrder, toned, context
     )
+    applyPhotoLayerMask(toned, mask)
     var outputUri: Uri? = null
     var outputCommitted = false
     val values = android.content.ContentValues().apply {
