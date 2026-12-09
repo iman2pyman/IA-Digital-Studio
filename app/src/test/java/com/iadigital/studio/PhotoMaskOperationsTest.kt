@@ -71,4 +71,35 @@ class PhotoMaskOperationsTest {
         assertEquals(0f, safe.strokes.single().opacity, 0f)
         assertTrue(safe.strokes.single().visible)
     }
+    @Test
+    fun strokeOrderAppliesHideRevealAndHideSequentially() {
+        val hide = PhotoMaskStroke(points = listOf(0.5f, 0.5f), radius = 0.1f)
+        val reveal = hide.copy(mode = PhotoMaskStroke.REVEAL)
+        val mask = PhotoLayerMask(strokes = listOf(hide, reveal, hide))
+        assertEquals(0f, PhotoMaskOperations.visibilityAt(mask, 0.5f, 0.5f), 0.0001f)
+    }
+
+    @Test
+    fun aspectRatioUsesImageSpaceDistance() {
+        val stroke = PhotoMaskStroke(points = listOf(0.5f, 0.5f), radius = 0.08f)
+        val mask = PhotoLayerMask(strokes = listOf(stroke))
+        assertEquals(0f, PhotoMaskOperations.visibilityAt(mask, 0.55f, 0.5f, aspectRatio = 1f), 0.0001f)
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(mask, 0.55f, 0.5f, aspectRatio = 2f), 0.0001f)
+    }
+
+    @Test
+    fun sanitizeEnforcesStrokeAndPointLimits() {
+        val tooManyStrokes = List(PhotoMaskOperations.MAX_STROKES + 5) { index ->
+            PhotoMaskStroke(points = listOf(index / 200f, 0.5f))
+        }
+        val safe = PhotoMaskOperations.sanitize(PhotoLayerMask(strokes = tooManyStrokes))
+        assertEquals(PhotoMaskOperations.MAX_STROKES, safe.strokes.size)
+
+        val tooManyPoints = PhotoMaskStroke(
+            points = List(PhotoMaskOperations.MAX_POINTS_PER_STROKE + 40) { 0.5f }
+        )
+        val sanitized = PhotoMaskOperations.sanitize(PhotoLayerMask(strokes = listOf(tooManyPoints)))
+        assertEquals(PhotoMaskOperations.MAX_POINTS_PER_STROKE, sanitized.strokes.single().points.size)
+    }
+
 }
