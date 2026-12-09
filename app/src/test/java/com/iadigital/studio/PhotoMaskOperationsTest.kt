@@ -1,0 +1,62 @@
+package com.iadigital.studio
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PhotoMaskOperationsTest {
+    @Test
+    fun hideStrokeReducesVisibilityAtItsPath() {
+        val mask = PhotoLayerMask(strokes = listOf(
+            PhotoMaskStroke(points = listOf(0.2f, 0.5f, 0.8f, 0.5f), radius = 0.1f)
+        ))
+        assertEquals(0f, PhotoMaskOperations.visibilityAt(mask, 0.5f, 0.5f), 0.0001f)
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(mask, 0.5f, 0.9f), 0.0001f)
+    }
+
+    @Test
+    fun opacityControlsMaskStrengthAndRevealRestoresHiddenPixels() {
+        val hide = PhotoMaskStroke(points = listOf(0.5f, 0.5f), radius = 0.1f, opacity = 0.5f)
+        val reveal = PhotoMaskStroke(
+            points = listOf(0.5f, 0.5f), radius = 0.1f, mode = PhotoMaskStroke.REVEAL
+        )
+        val partial = PhotoLayerMask(strokes = listOf(hide))
+        assertEquals(0.5f, PhotoMaskOperations.visibilityAt(partial, 0.5f, 0.5f), 0.0001f)
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(
+            partial.copy(strokes = listOf(hide, reveal)), 0.5f, 0.5f
+        ), 0.0001f)
+    }
+
+    @Test
+    fun invertedAndDisabledMasksHaveExpectedVisibility() {
+        val hidden = PhotoMaskStroke(points = listOf(0.5f, 0.5f), radius = 0.1f)
+        val mask = PhotoLayerMask(strokes = listOf(hidden))
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(mask.copy(inverted = true), 0.5f, 0.5f), 0.0001f)
+        assertEquals(1f, PhotoMaskOperations.visibilityAt(mask.copy(enabled = false), 0.5f, 0.5f), 0.0001f)
+    }
+
+    @Test
+    fun appendPointClampsCoordinatesAndRejectsNonFiniteValues() {
+        val initial = PhotoMaskStroke(points = listOf(0.2f, 0.3f))
+        val appended = PhotoMaskOperations.appendPoint(initial, 2f, -1f)
+        assertEquals(listOf(0.2f, 0.3f, 1f, 0f), appended.points)
+        assertTrue(runCatching { PhotoMaskOperations.appendPoint(initial, Float.NaN, 0f) }.isFailure)
+    }
+
+    @Test
+    fun sanitizeDropsInvalidStrokesAndClampsSettings() {
+        val safe = PhotoMaskOperations.sanitize(PhotoLayerMask(
+            opacity = 4f,
+            strokes = listOf(
+                PhotoMaskStroke(points = listOf(0.1f, 0.2f), radius = 4f, opacity = -1f),
+                PhotoMaskStroke(points = listOf(Float.NaN, 0.2f))
+            )
+        ))
+        assertEquals(1f, safe.opacity, 0f)
+        assertEquals(1, safe.strokes.size)
+        assertEquals(0.25f, safe.strokes.single().radius, 0f)
+        assertEquals(0f, safe.strokes.single().opacity, 0f)
+        assertFalse(safe.strokes.single().visible.not())
+    }
+}
