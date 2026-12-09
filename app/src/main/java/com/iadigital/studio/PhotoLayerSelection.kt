@@ -28,4 +28,32 @@ internal object PhotoLayerSelection {
 
     fun unlockedOnly(selected: Set<String>, lockedKeys: Set<String>): Set<String> =
         LinkedHashSet(selected.filterNot { it in lockedKeys })
+
+    /**
+     * Moves every selected stack entry one slot while preserving selected order.
+     * Direction -1 moves toward the bottom; +1 moves toward the top.
+     */
+    fun moveInStack(layerOrder: List<String>, selected: Set<String>, direction: Int): List<String> {
+        require(direction == -1 || direction == 1) { "Direction must be -1 or 1" }
+        val result = layerOrder.toMutableList()
+        if (selected.isEmpty() || result.size < 2) return result
+        if (direction < 0) {
+            for (index in 1 until result.size) {
+                if (result[index] in selected && result[index - 1] !in selected) {
+                    val previous = result[index - 1]
+                    result[index - 1] = result[index]
+                    result[index] = previous
+                }
+            }
+        } else {
+            for (index in result.lastIndex - 1 downTo 0) {
+                if (result[index] in selected && result[index + 1] !in selected) {
+                    val next = result[index + 1]
+                    result[index + 1] = result[index]
+                    result[index] = next
+                }
+            }
+        }
+        return result
+    }
 }
