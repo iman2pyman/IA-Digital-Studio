@@ -112,4 +112,47 @@ class PhotoLayerOperationsTest {
         assertEquals(0.5f, result.overlays[1].y, 0.0001f)
         assertEquals(locked, result.overlays[2])
     }
+
+    @Test
+    fun rotateSelectedMovesMixedLayerCentersAroundSharedPivot() {
+        val left = PhotoOverlayLayer(id = "left", text = "left", x = 0.25f, y = 0.5f)
+        val right = PhotoOverlayLayer(id = "right", text = "right", x = 0.75f, y = 0.5f)
+        val shape = PhotoShapeLayer(
+            id = "shape", kind = "rect", startX = 0.4f, startY = 0.4f,
+            endX = 0.6f, endY = 0.6f, rotation = 10f
+        )
+        val locked = PhotoOverlayLayer(id = "locked", text = "locked", x = 0.5f, y = 0.9f, locked = true)
+
+        val result = PhotoLayerOperations.rotateSelected(
+            listOf(left, right, locked), listOf(shape), emptyList(),
+            setOf("overlay:left", "overlay:right", "shape:shape", "overlay:locked"), 90f
+        )
+
+        assertEquals(0.5f, result.overlays[0].x, 0.0001f)
+        assertEquals(0.25f, result.overlays[0].y, 0.0001f)
+        assertEquals(0.5f, result.overlays[1].x, 0.0001f)
+        assertEquals(0.75f, result.overlays[1].y, 0.0001f)
+        assertEquals(0.4f, result.shapes[0].startX, 0.0001f)
+        assertEquals(0.4f, result.shapes[0].startY, 0.0001f)
+        assertEquals(0.6f, result.shapes[0].endX, 0.0001f)
+        assertEquals(0.6f, result.shapes[0].endY, 0.0001f)
+        assertEquals(100f, result.shapes[0].rotation, 0.0001f)
+        assertEquals(locked, result.overlays[2])
+    }
+
+    @Test
+    fun rotateSelectedPreservesUnselectedLayersAndClampsCanvasCoordinates() {
+        val selectedA = PhotoOverlayLayer(id = "a", text = "a", x = 0.9f, y = 0.9f)
+        val selectedB = PhotoOverlayLayer(id = "b", text = "b", x = 0.7f, y = 0.7f)
+        val other = PhotoOverlayLayer(id = "other", text = "other", x = 0.1f, y = 0.1f)
+        val result = PhotoLayerOperations.rotateSelected(
+            listOf(selectedA, selectedB, other), emptyList(), emptyList(),
+            setOf("overlay:a", "overlay:b"), 180f
+        )
+        assertEquals(0.7f, result.overlays[0].x, 0.0001f)
+        assertEquals(0.7f, result.overlays[0].y, 0.0001f)
+        assertEquals(0.9f, result.overlays[1].x, 0.0001f)
+        assertEquals(0.9f, result.overlays[1].y, 0.0001f)
+        assertEquals(other, result.overlays[2])
+    }
 }
