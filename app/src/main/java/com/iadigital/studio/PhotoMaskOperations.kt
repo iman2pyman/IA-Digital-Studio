@@ -23,7 +23,9 @@ internal data class PhotoLayerMask(
     val strokes: List<PhotoMaskStroke> = emptyList(),
     val opacity: Float = 1f,
     val inverted: Boolean = false,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    /** Softness of the mask boundary, normalized to the image's shorter dimension. */
+    val feather: Float = 0f
 )
 
 /** Geometry and alpha evaluation for photo masks. Kept platform-independent for testing. */
@@ -53,8 +55,9 @@ internal object PhotoMaskOperations {
         mask.strokes.take(MAX_STROKES).forEach { stroke ->
             if (!stroke.visible || stroke.points.size < 2 || stroke.points.size % 2 != 0) return@forEach
             val radius = (if (stroke.radius.isFinite()) stroke.radius else 0.018f).coerceIn(0.001f, 0.25f)
+            val feather = mask.feather.coerceFinite(0f).coerceIn(0f, 0.08f)
             val coverage = (stroke.opacity.coerceFinite(1f).coerceIn(0f, 1f) *
-                coverageAt(stroke.points, safeX, safeY, ratio, radius)).coerceIn(0f, 1f)
+                coverageAt(stroke.points, safeX, safeY, ratio, radius, feather)).coerceIn(0f, 1f)
             visibility = when (stroke.mode) {
                 PhotoMaskStroke.HIDE -> visibility * (1f - coverage)
                 PhotoMaskStroke.REVEAL -> visibility + (1f - visibility) * coverage
@@ -68,6 +71,7 @@ internal object PhotoMaskOperations {
 
     fun sanitize(mask: PhotoLayerMask): PhotoLayerMask = mask.copy(
         opacity = mask.opacity.coerceFinite(1f).coerceIn(0f, 1f),
+        feather = mask.feather.coerceFinite(0f).coerceIn(0f, 0.08f),
         strokes = mask.strokes.take(MAX_STROKES).mapNotNull { stroke ->
             val rawPoints = stroke.points.take(MAX_POINTS_PER_STROKE)
             val points = rawPoints.map { it.coerceIn(0f, 1f) }
@@ -88,7 +92,8 @@ internal object PhotoMaskOperations {
         x: Float,
         y: Float,
         aspectRatio: Float,
-        radius: Float
+        radius: Float,
+        feather: Float
     ): Float {
         fun distanceToSegment(ax: Float, ay: Float, bx: Float, by: Float): Float {
             val dx = (bx - ax) * aspectRatio
@@ -109,7 +114,11 @@ internal object PhotoMaskOperations {
             distance = minOf(distance, distanceToSegment(ax, ay, bx, by))
             index += 2
         }
-        return (1f - distance / radius).coerceIn(0f, 1f)
+        if (feather <= 0.0001f) return (1f - distance / radius).coerceIn(0f, 1f)
+        val inner = (radius - feather).coerceAtLeast(0f)
+        val t = ((distance - inner) / (radius - inner).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+        val smooth = t * t * (3f - 2f * t)
+        return (1f - smooth).coerceIn(0f, 1f)
     }
 
     private fun Float.coerceFinite(fallback: Float): Float = if (isFinite()) this else fallback
