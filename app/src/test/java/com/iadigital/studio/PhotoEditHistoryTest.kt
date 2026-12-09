@@ -22,6 +22,25 @@ class PhotoEditHistoryTest {
     }
 
     @Test
+    fun maskEditsAreRestoredByUndoAndRedoSnapshots() {
+        val original = PhotoEditProject()
+        val masked = original.copy(mask = PhotoLayerMask(
+            strokes = listOf(PhotoMaskStroke(
+                points = listOf(0.2f, 0.3f, 0.8f, 0.7f),
+                radius = 0.04f,
+                mode = PhotoMaskStroke.HIDE
+            )),
+            opacity = 0.65f,
+            inverted = true
+        ))
+        val history = PhotoEditHistory(original)
+
+        assertTrue(history.record(masked))
+        assertEquals(original.mask, history.undo()?.mask)
+        assertEquals(masked.mask, history.redo()?.mask)
+    }
+
+    @Test
     fun recordingAfterUndoDiscardsRedoBranch() {
         val original = PhotoEditProject()
         val first = original.copy(contrast = 1.2f)
