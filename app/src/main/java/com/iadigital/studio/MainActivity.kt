@@ -546,6 +546,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
     val photoShapes = remember(asset.uri) {
         mutableStateListOf<PhotoShapeLayer>().apply { addAll(savedProject.shapes) }
     }
+    val photoMaskState = remember(asset.uri) { mutableStateOf(savedProject.mask) }
     LaunchedEffect(layerOrder.toList()) {
         selectedLayerKeys.value = PhotoLayerSelection.prune(selectedLayerKeys.value, layerOrder)
     }
@@ -632,6 +633,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         brushStrokes.addAll(snapshot.brushStrokes)
         photoShapes.clear()
         photoShapes.addAll(snapshot.shapes)
+        photoMaskState.value = snapshot.mask
         layerOrder.clear()
         layerOrder.addAll(snapshot.layerOrder)
         val restoredSelection = layerOrder.asReversed().firstOrNull { key ->
@@ -649,7 +651,7 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
         asset.uri, brightness.value, contrast.value, saturation.value,
         temperature.value, tint.value, hue.value, vignette.value, shadows.value, highlights.value, vibrance.value, exposure.value,
         rotation.value, cropRatio.value, cropOffsetX.value, cropOffsetY.value, filterPreset.value,
-        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList(), layerOrder.toList()
+        flipHorizontal.value, flipVertical.value, exportFormat.value, jpegQuality.value, overlays.toList(), brushStrokes.toList(), photoShapes.toList(), layerOrder.toList(), photoMaskState.value
     ) {
         val snapshot = PhotoEditProject(
                 brightness = brightness.value,
@@ -675,7 +677,8 @@ private fun PhotoEditorScreen(asset: MediaAsset, onBack: () -> Unit) {
                 overlays = overlays.toList(),
                 brushStrokes = brushStrokes.toList(),
                 shapes = photoShapes.toList(),
-                layerOrder = layerOrder.toList()
+                layerOrder = layerOrder.toList(),
+                mask = photoMaskState.value
             )
         // Persist every preview change immediately, but coalesce rapid slider
         // movements into one undo step after the user pauses editing.
