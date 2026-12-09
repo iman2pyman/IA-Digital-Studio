@@ -65,4 +65,48 @@ class PhotoLayerOperationsTest {
         assertEquals(1f, copy.x, 0f)
         assertEquals(1f, copy.y, 0f)
     }
+
+    @Test
+    fun scaleSelectedResizesMixedLayersAroundSharedBoundsCenter() {
+        val overlay = PhotoOverlayLayer(id = "o", text = "title", x = 0.3f, y = 0.3f, scale = 1f)
+        val shape = PhotoShapeLayer(
+            kind = "rect", startX = 0.4f, startY = 0.4f,
+            endX = 0.6f, endY = 0.6f, width = 0.01f, id = "s"
+        )
+        val stroke = PhotoBrushStroke(
+            points = listOf(0.7f, 0.7f, 0.5f, 0.5f), width = 0.01f, id = "b"
+        )
+        val locked = PhotoOverlayLayer(id = "locked", text = "fixed", x = 0.2f, y = 0.8f, locked = true)
+        val untouched = PhotoOverlayLayer(id = "other", text = "other", x = 0.9f, y = 0.1f)
+
+        val result = PhotoLayerOperations.scaleSelected(
+            listOf(overlay, locked, untouched), listOf(shape), listOf(stroke),
+            setOf("overlay:o", "overlay:locked", "shape:s", "stroke:b"), 2f
+        )
+
+        assertEquals(0.1f, result.overlays[0].x, 0.0001f)
+        assertEquals(0.1f, result.overlays[0].y, 0.0001f)
+        assertEquals(2f, result.overlays[0].scale, 0.0001f)
+        assertEquals(0.3f, result.shapes[0].startX, 0.0001f)
+        assertEquals(0.3f, result.shapes[0].startY, 0.0001f)
+        assertEquals(0.7f, result.shapes[0].endX, 0.0001f)
+        assertEquals(0.7f, result.shapes[0].endY, 0.0001f)
+        assertEquals(0.9f, result.strokes[0].points[0], 0.0001f)
+        assertEquals(0.9f, result.strokes[0].points[1], 0.0001f)
+        assertEquals(locked, result.overlays[1])
+        assertEquals(untouched, result.overlays[2])
+    }
+
+    @Test
+    fun scaleSelectedClampsCoordinatesAndIgnoresLockedLayers() {
+        val editable = PhotoOverlayLayer(id = "edge", text = "edge", x = 0.9f, y = 0.9f)
+        val locked = PhotoOverlayLayer(id = "fixed", text = "fixed", x = 0.1f, y = 0.1f, locked = true)
+        val result = PhotoLayerOperations.scaleSelected(
+            listOf(editable, locked), emptyList(), emptyList(),
+            setOf("overlay:edge", "overlay:fixed"), 4f
+        )
+        assertEquals(1f, result.overlays[0].x, 0f)
+        assertEquals(1f, result.overlays[0].y, 0f)
+        assertEquals(locked, result.overlays[1])
+    }
 }
