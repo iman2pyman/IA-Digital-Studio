@@ -159,4 +159,75 @@ internal object PhotoLayerOperations {
             }
         )
     }
+
+    /**
+     * Rotates selected editable layer geometry around the center of the combined bounds.
+     * Rotation is expressed in degrees; all canvas coordinates remain normalized.
+     */
+    fun rotateSelected(
+        overlays: List<PhotoOverlayLayer>,
+        shapes: List<PhotoShapeLayer>,
+        strokes: List<PhotoBrushStroke>,
+        selectedKeys: Set<String>,
+        degrees: Float
+    ): PhotoLayerTransformResult {
+        require(degrees.isFinite()) { "Rotation must be finite" }
+        val points = buildList {
+            overlays.filter { "overlay:${it.id}" in selectedKeys && !it.locked }
+                .forEach { add(it.x to it.y) }
+            shapes.filter { "shape:${it.id}" in selectedKeys && !it.locked }
+                .forEach {
+                    add(it.startX to it.startY)
+                    add(it.endX to it.endY)
+                }
+            strokes.filter { "stroke:${it.id}" in selectedKeys && !it.locked }
+                .forEach { layer ->
+                    layer.points.chunked(2).filter { it.size == 2 }
+                        .forEach { add(it[0] to it[1]) }
+                }
+        }
+        if (points.isEmpty() || degrees % 360f == 0f) {
+            return PhotoLayerTransformResult(overlays, shapes, strokes)
+        }
+        val centerX = (points.minOf { it.first } + points.maxOf { it.first }) / 2f
+        val centerY = (points.minOf { it.second } + points.maxOf { it.second }) / 2f
+        val radians = Math.toRadians(degrees.toDouble())
+        val cosine = kotlin.math.cos(radians).toFloat()
+        val sine = kotlin.math.sin(radians).toFloat()
+        fun rotate(x: Float, y: Float): Pair<Float, Float> {
+            val dx = x - centerX
+            val dy = y - centerY
+            return Pair(
+                (centerX + dx * cosine - dy * sine).coerceIn(0f, 1f),
+                (centerY + dx * sine + dy * cosine).coerceIn(0f, 1f)
+            )
+        }
+        return PhotoLayerTransformResult(
+            overlays = overlays.map { layer ->
+                if ("overlay:${layer.id}" in selectedKeys && !layer.locked) {
+                    val point = rotate(layer.x, layer.y)
+                    layer.copy(x = point.first, y = point.second)
+                } else layer
+            },
+            shapes = shapes.map { layer ->
+                if ("shape:${layer.id}" in selectedKeys && !layer.locked) {
+                    val start = rotate(layer.startX, layer.startY)
+                    val end = rotate(layer.endX, layer.endY)
+                    layer.copy(
+                        startX = start.first, startY = start.second,
+                        endX = end.first, endY = end.second,
+                        rotation = (layer.rotation + degrees).let { ((it + 180f) % 360f + 360f) % 360f - 180f }
+                    )
+                } else layer
+            },
+            strokes = strokes.map { layer ->
+                if ("stroke:${layer.id}" in selectedKeys && !layer.locked) {
+                    val transformed = layer.points.chunked(2).mapNotNull { pair ->
+                        if (pair.size != 2) null else rotate(pair[0], pair[1])
+                    }.flatMap { listOf(it.first, it.second) }
+                    layer.copy(points = transformed)
+                } else layer
+            }
+        )
+    }
 }
