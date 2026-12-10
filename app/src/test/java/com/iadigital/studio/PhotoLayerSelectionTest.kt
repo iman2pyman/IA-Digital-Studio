@@ -35,6 +35,43 @@ class PhotoLayerSelectionTest {
     }
 
     @Test
+    fun lassoSelectsAnchorsInsideConcavePolygonInStackOrder() {
+        val keys = listOf("text:a", "shape:b", "stroke:c", "overlay:d")
+        val anchors = mapOf(
+            "text:a" to (0.2f to 0.2f),
+            "shape:b" to (0.5f to 0.2f),
+            "stroke:c" to (0.8f to 0.8f),
+            "overlay:d" to (0.5f to 0.5f)
+        )
+        val polygon = listOf(
+            0.1f, 0.1f, 0.9f, 0.1f, 0.9f, 0.3f,
+            0.6f, 0.3f, 0.6f, 0.7f, 0.1f, 0.7f
+        )
+        assertEquals(
+            linkedSetOf("text:a", "shape:b"),
+            PhotoLayerSelection.selectByLasso(keys, anchors, polygon)
+        )
+    }
+
+    @Test
+    fun lassoIncludesBoundaryAnchorsAndIgnoresInvalidGeometry() {
+        val keys = listOf("edge", "inside", "outside", "invalid")
+        val anchors = mapOf(
+            "edge" to (0.2f to 0.5f),
+            "inside" to (0.5f to 0.5f),
+            "outside" to (0.95f to 0.95f),
+            "invalid" to (Float.NaN to 0.5f)
+        )
+        val polygon = listOf(0.2f, 0.2f, 0.8f, 0.2f, 0.8f, 0.8f, 0.2f, 0.8f)
+        assertEquals(
+            linkedSetOf("edge", "inside"),
+            PhotoLayerSelection.selectByLasso(keys, anchors, polygon)
+        )
+        assertEquals(emptySet<String>(), PhotoLayerSelection.selectByLasso(keys, anchors, listOf(0f, 0f, 1f)))
+        assertEquals(emptySet<String>(), PhotoLayerSelection.selectByLasso(keys, anchors, listOf(0f, 0f, Float.NaN, 1f, 1f, 1f)))
+    }
+
+    @Test
     fun pruneRemovesKeysForDeletedLayers() {
         assertEquals(
             setOf("shape:kept"),
