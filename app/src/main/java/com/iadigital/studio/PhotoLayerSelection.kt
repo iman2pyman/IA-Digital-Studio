@@ -21,6 +21,51 @@ internal object PhotoLayerSelection {
     fun selectAll(availableKeys: List<String>): Set<String> =
         LinkedHashSet(availableKeys.filter { it.isNotBlank() })
 
+    /**
+     * Selects layer anchors enclosed by a normalized lasso polygon.
+     * Polygon coordinates are x/y pairs in image space (0..1).
+     * Results preserve the layer-stack order and ignore invalid anchors.
+     */
+    fun selectByLasso(
+        availableKeys: List<String>,
+        anchors: Map<String, Pair<Float, Float>>,
+        polygon: List<Float>
+    ): Set<String> {
+        if (polygon.size < 6 || polygon.size % 2 != 0 ||
+            polygon.any { !it.isFinite() }
+        ) return emptySet()
+        val points = polygon.chunked(2).map { it[0].coerceIn(0f, 1f) to it[1].coerceIn(0f, 1f) }
+        if (points.size < 3) return emptySet()
+        return LinkedHashSet(availableKeys.filter { key ->
+            val anchor = anchors[key] ?: return@filter false
+            anchor.first.isFinite() && anchor.second.isFinite() &&
+                isInsideOrOnBoundary(anchor.first.coerceIn(0f, 1f), anchor.second.coerceIn(0f, 1f), points)
+        })
+    }
+
+    private fun isInsideOrOnBoundary(
+        x: Float,
+        y: Float,
+        polygon: List<Pair<Float, Float>>
+    ): Boolean {
+        var inside = false
+        for (index in polygon.indices) {
+            val (ax, ay) = polygon[index]
+            val (bx, by) = polygon[(index + 1) % polygon.size]
+            val cross = (x - ax) * (by - ay) - (y - ay) * (bx - ax)
+            val withinSegment = x >= minOf(ax, bx) - 0.00001f &&
+                x <= maxOf(ax, bx) + 0.00001f &&
+                y >= minOf(ay, by) - 0.00001f &&
+                y <= maxOf(ay, by) + 0.00001f
+            if (kotlin.math.abs(cross) <= 0.00001f && withinSegment) return true
+            if ((ay > y) != (by > y)) {
+                val crossingX = ax + (y - ay) * (bx - ax) / (by - ay)
+                if (x < crossingX) inside = !inside
+            }
+        }
+        return inside
+    }
+
     fun prune(selected: Set<String>, availableKeys: Collection<String>): Set<String> {
         val available = availableKeys.toHashSet()
         return LinkedHashSet(selected.filter { it in available })
